@@ -1,4 +1,4 @@
-VELOX 1.4   |   Windows 10 et 11, 64 bits (x64)
+VELOX 1.4.1   |   Windows 10 et 11, 64 bits (x64)
 
 Démarrage
 
@@ -10,6 +10,9 @@ Démarrage
 3. Ctrl + 1 à 4 ouvre les quatre vues. Ctrl + virgule ouvre les paramètres.
    Relancer le fichier ramène la fenêtre existante au premier plan.
 
+Depuis la version 1.4.0, arrêtez la session en cours, quittez Velox et
+remplacez Velox.exe par la nouvelle version.
+
 Depuis la version 1.3, arrêtez le boost, fermez les anciens onglets et
 attendez environ trois minutes que l’ancien service local se termine.
 Le nouvel espace de stockage est indépendant. Pour conserver une copie
@@ -17,6 +20,10 @@ des résultats précédents, utilisez Historique puis Exporter dans la 1.3.
 
 Nouveautés du tableau de bord
 
+• La disposition s’adapte à la taille de la fenêtre. En mode compact,
+  Conseil réseau et Règles temporaires donnent accès aux explications.
+  Les commandes restent visibles pendant la lecture de l’historique.
+  Un zoom très élevé peut rétablir le défilement de la fenêtre.
 • Les trois segments du test suivent les mesures de latence, de réception
   et d’envoi. Une phase peut finir plus tôt sur une connexion lente.
 • Ouvrez le bilan en cliquant sur Dernier test ou sur les chiffres sous
@@ -26,6 +33,7 @@ Nouveautés du tableau de bord
   Début et Fin vont aux extrémités. Échap masque l’infobulle.
 • Dans Focus, filtrez les jeux reconnus ou les autres programmes. La touche
   Entrée sélectionne un résultat unique. Les flèches parcourent la liste.
+  Les boutons au bas de la liste passent d’une page à l’autre.
 • Ouvrez Paramètres, cochez Réduire les animations puis Enregistrer.
   La réduction des mouvements demandée par Windows est toujours respectée
   si WebView2 la signale. Les indications de progression restent lisibles.

@@ -1,0 +1,341 @@
+/* La fenêtre Windows garde sa barre de titre et ses raccourcis natifs. */
+.desktopOnly{display:none}
+.desktop{user-select:none;scrollbar-color:#39465f var(--bg);scrollbar-width:thin}
+.desktop :is(input,textarea,.metricVal b,td,.report,.summary,.explain,p){user-select:text}
+.desktop .desktopOnly{display:flex}
+.desktop :is(footer,.optColumn .diag){display:none}
+.desktop .head .right{gap:12px}
+.desktop #download{margin:0}
+.desktop .head .iconBtn:before{inset:-3px}
+.desktop .titlebar .link{color:#8ab7ff;font-size:13px}
+.desktop .rateShort{display:none}
+.desktop .heroText{min-width:0}
+.desktop #heroDesc:has(span){display:flex;gap:4px;white-space:nowrap;max-width:100%}
+.desktop :is(#heroDesc span:first-child,#focusSummary b,#focusSummary small,#detectionNote){
+  display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.desktop .resultsBar{display:flex;align-items:center;justify-content:space-between}
+.desktop #focusPager{gap:8px;font-size:12px;color:var(--light);font-variant-numeric:tabular-nums}
+.desktop #focusPager .iconBtn:last-child svg{transform:rotate(180deg)}
+.desktop #focusPager button:before{inset:0}
+.desktop #focusPager button{margin:0;width:34px;height:30px}
+.desktop #focusPager svg{width:16px}
+.desktop #focusList :is(small,strong){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desktop #focusList .appRow>span:nth-child(2){flex:1}
+.desktop #toast{bottom:8px;max-width:min(90vw,540px)}
+.desktop #toast span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Un zoom très élevé conserve le défilement de secours et toutes les commandes. */
+@media(min-width:590px) and (min-height:390px){
+  .desktop{
+    --gap:clamp(5px,2.4dvh - 5px,20px);
+    --pad:clamp(8px,min(3dvh - 4px,2vw),24px);
+    --rad:clamp(11px,2dvh,18px);
+    --bar:clamp(40px,8dvh,76px);
+    --control:clamp(30px,5.5dvh,44px);
+    --icon:clamp(26px,4.6dvh,32px);
+    --space:clamp(4px,2.3dvh - 6px,16px);
+    --font:clamp(12px,min(1.05vw + 4px,1dvh + 7px),14px)
+  }
+  .desktop body{
+    height:min(100dvh,1020px);display:grid;grid-template-rows:auto minmax(0,1fr);
+    font-size:var(--font)
+  }
+  .desktop .wrap{width:min(1192px,100% - clamp(24px,6vw - 20px,100px))}
+  .desktop .head{height:var(--bar);flex-wrap:nowrap;padding:0}
+  .desktop .brand{font-size:clamp(21px,2.4vw,28px)}
+  .desktop .brand img{width:min(6vw,6.6dvh + 8px,53px);height:auto}
+  .desktop nav{order:initial;width:auto;height:100%;gap:clamp(6px,4vw - 27px,27px)}
+  .desktop nav a{white-space:nowrap;font-size:clamp(12px,1.42vw,14px)}
+  .desktop main{padding-block:var(--gap);min-height:0}
+  .desktop .page{height:100%;display:grid;gap:var(--gap);grid-template-rows:var(--control) minmax(0,1fr)}
+  .desktop .titlebar{margin:0;min-height:0}
+  /* La notification prend la place du titre, sans recouvrir les actions. */
+  .desktop .titlebar:has(#toast:not([hidden])) h1{display:none}
+  .desktop .titlebar #toast{
+    position:static;transform:none;width:fit-content;max-width:none;min-width:0;
+    height:var(--control);min-height:0;gap:7px;line-height:1.12;padding:0 6px 0 10px;
+    font-size:clamp(11px,1.8dvh,13px);border-radius:8px;box-shadow:none
+  }
+  .desktop .titlebar #toast .link{min-height:0;font-size:12px}
+  .desktop .titlebar #toast .iconBtn{height:26px;width:26px}
+  .desktop .titlebar :is(.right,.inline){flex:none}
+  .desktop h1{font-size:clamp(20px,min(2.9vw,3.8dvh),30px)}
+  .desktop h2{font-size:clamp(15px,min(1.95vw,2.55dvh),19px)}
+  .desktop .cardHead{min-height:var(--icon)}
+  .desktop .iconBtn{height:var(--icon);width:var(--icon);margin:0}
+  .desktop .iconBtn:before{inset:-3px}
+  .desktop .head .iconBtn{width:32px;height:32px}
+  .desktop :is(.titlebar .lastTest,.link,.detailLink,.latencyStats,.formfield select,.btn,.bordered){min-height:0}
+  .desktop :is(.btn,.titlebar .bordered,.formfield select){
+    height:var(--control);font-size:var(--font);border-radius:clamp(7px,1.3dvh,10px)
+  }
+  .desktop .btn{padding-inline:clamp(10px,1.55vw,19px);gap:clamp(5px,1vw,9px)}
+  .desktop .titlebar .bordered{width:var(--control)}
+  .desktop :is(.titlebar .lastTest,.titlebar .link){height:var(--control)}
+  .desktop .titlebar .lastTest:disabled{height:auto;line-height:1.2}
+  .desktop .titlebar .focusLink{display:flex}
+
+  /* La courbe et les trois profils se partagent la hauteur restante. */
+  .desktop #accueil{grid-template-rows:var(--control) min(23dvh,238px) min(14.5dvh,146px) minmax(0,1fr)}
+  .desktop .hero{min-height:0;padding:0 clamp(14px,2.7vw,36px);border-radius:var(--rad)}
+  .desktop .heroText{max-width:max(345px,53%);width:auto}
+  .desktop .heroHeading h2{font-size:clamp(19px,4dvh,32px)}
+  .desktop .heroText p{font-size:clamp(12px,1.88dvh,15px);line-height:1.38;margin-top:clamp(3px,1.1dvh - 3px,8px);max-width:390px}
+  .desktop .hero .actions{margin-top:clamp(8px,3.5dvh - 11px,24px)}
+  .desktop :is(.metrics,.bottomGrid){margin:0}
+  .desktop .metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .desktop .metrics .metric{
+    min-height:0;padding:0 var(--pad);justify-content:center;gap:clamp(4px,2.7dvh - 7px,17px)
+  }
+  .desktop .metricTitle{font-size:clamp(12px,1.45vw,14px);gap:clamp(5px,1.4vw - 4px,12px);white-space:nowrap}
+  .desktop .symbol{width:clamp(22px,4.75dvh,36px);height:clamp(22px,4.75dvh,36px);border-radius:9px}
+  .desktop .symbol svg{width:60%;height:60%}
+  .desktop .metricVal{display:flex;gap:6px}
+  .desktop .metricVal b{font-size:clamp(19px,min(4.05dvh,3vw),32px)}
+  .desktop .metricVal b.long{font-size:clamp(18px,min(3.75dvh,2.6vw),28px)}
+  .desktop .spark{height:min(4.65dvh,42px)}
+  .desktop .bottomGrid{grid-template-columns:minmax(0,1.88fr) minmax(34%,1fr)}
+  .desktop :is(.chartCard,.profileCard){min-height:0;gap:var(--space);padding:var(--pad)}
+  .desktop .profiles{flex:1;grid-template-columns:1fr;grid-template-rows:repeat(3,1fr);gap:min(1dvh,10px)}
+  .desktop .profileCard .profile{height:auto;min-height:0;font-size:var(--font)}
+  .desktop .timePick select{height:var(--icon);min-height:0}
+  .desktop .chartCard .cardHead{flex-wrap:nowrap}
+  .desktop .plot{min-height:0;margin:0}
+  .desktop :is(.latencyStats,.detailLink){padding-top:clamp(4px,2dvh - 4px,15px);line-height:1.25}
+  .desktop .latencyStats span{gap:3px 6px}
+  .desktop .detailLink{min-height:24px}
+
+  /* Optimisation et Focus. Les descriptions longues restent dans les aides. */
+  .desktop .optGrid{grid-template-columns:minmax(0,1.17fr) minmax(0,1fr);align-items:stretch}
+  .desktop .optColumn{grid-template-rows:1fr;grid-template-columns:minmax(0,1fr)}
+  .desktop .optGrid article{display:flex;flex-direction:column;min-height:0}
+  .desktop .optGrid .cardHead{flex:none}
+
+  .desktop .optColumn .explain{overflow-wrap:anywhere}
+  .desktop .optGrid .link{font-size:var(--font);height:var(--icon);gap:5px}
+  .desktop .optGrid :is(p,.helpText){margin-top:var(--space);line-height:1.4}
+  .desktop .optGrid .helpText{margin-top:auto;padding-top:var(--gap)}
+  .desktop #appList{margin-top:var(--space);gap:var(--space)}
+  .desktop #appList details+details{padding-top:var(--space)}
+  .desktop #appList summary{min-height:var(--icon);font-size:var(--font)}
+  .desktop .groupRows{grid-template-columns:repeat(2,minmax(0,1fr));gap:min(1dvh,9px);padding:4px 0 0}
+  .desktop .appRow{min-width:0;gap:clamp(6px,1vw,14px);padding:0 clamp(7px,1vw,14px)}
+  .desktop #appList .appRow{height:min(8dvh,73px);line-height:1.35}
+  .desktop #appList .appRow span:nth-child(2){min-width:0}
+  .desktop #appList .appRow small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .desktop .formfield{margin-top:clamp(6px,2.4dvh - 4px,20px)}
+  .desktop .formfield .pick{margin-top:min(0.65dvh,7px)}
+  .desktop .optColumn .wide{margin-top:var(--gap);flex:none}
+  .desktop .optColumn .card{gap:0}
+  .desktop #optimisation .optColumn .boostBtn,.desktop #focusButtons{margin-top:auto}
+  .desktop #optimisation .optColumn .formfield:last-of-type{padding-bottom:var(--space)}
+  .desktop .searchBox{margin-top:var(--space)}
+  .desktop .searchBox input{min-width:0;height:var(--control)}
+  .desktop #focusFilter{margin-top:var(--space)}
+  .desktop #focusFilter button{min-height:var(--icon)}
+  .desktop #focusList{
+    --rowHeight:58px;flex:1;min-height:0;margin:var(--space) 0 0;max-height:none;padding:0;
+    gap:clamp(4px,1dvh,9px);grid-template-rows:repeat(var(--slots,1),minmax(0,1fr));overflow:visible
+  }
+  .desktop #focusList .appRow{min-height:0;max-height:80px}
+  .desktop #focusList .appEmpty{grid-row:1/-1;align-self:center;padding:0 6px}
+  .desktop .resultsBar{margin-top:var(--space);height:30px;flex:none}
+  .desktop #focusMessage{margin:0;min-height:0;line-height:1.2}
+  .desktop #focusSummary{margin-top:var(--gap);padding:var(--pad)}
+  .desktop #focus .switchRow{padding:var(--gap) 0}
+  .desktop #historique .card{display:flex;flex-direction:column;min-height:0}
+  .desktop #records{margin-top:var(--space);overflow:auto;scrollbar-width:thin}
+  .desktop #records th{position:sticky;top:0;z-index:1}
+  .desktop #records:has(.empty){margin:auto;overflow:visible}
+  .desktop .empty{padding:0}
+  .desktop :is(th,td){padding:clamp(6px,1.5dvh,16px) clamp(6px,1vw,12px)}
+  .desktop .summary{padding:var(--pad);margin-top:var(--space)}
+}
+@media(min-width:590px) and (min-height:390px) and (max-width:980px){
+  .desktop .head .right{gap:7px}
+  .desktop :is(.head .separator,.head .status span,nav svg,#appList .symbol){display:none}
+  .desktop .head .status{padding-inline:6px}
+  .desktop .heroText{max-width:max(317px,55%)}
+  .desktop .art,.desktop .art.custom{
+    height:100%;left:77%;max-width:76vw;
+    mask-image:linear-gradient(90deg,transparent 6%,#0002 20%,black 39%,black 80%,transparent);
+    mask-composite:add
+  }
+  .desktop .live{line-height:20px;font-size:11px;padding:0 6px}
+  .desktop .metricTitle .symbol{width:min(3.2vw,4dvh);height:min(3.2vw,4dvh)}
+  .desktop .metricVal span{font-size:11px}
+  .desktop .optGrid .cardHead h2{font-size:clamp(14px,1.9vw,18px)}
+  .desktop .optGrid .cardHead{gap:4px}
+  .desktop #appList .appRow small{display:none}
+  .desktop #appList .appRow{height:min(7dvh,60px)}
+  .desktop #appList input{width:30px;height:18px}
+  .desktop #appList input:before{width:12px;height:12px}
+  .desktop #appList input:checked:before{transform:translateX(12px)}
+  .desktop #focusFilter button{font-size:12px}
+  .desktop :is(.switchRow,.summary){gap:8px}
+}
+@media(min-width:590px) and (min-height:390px) and (max-width:805px){
+  .desktop .titlebar .right{gap:6px}
+  .desktop .titlebar .btn{font-size:12px;padding:0 9px}
+  .desktop .head .right{gap:3px}
+  .desktop #toast>svg{display:none}
+  .desktop #accueil #toast .link{display:none}
+  .desktop .hero .btn{font-size:12px;gap:6px;padding:0 12px}
+  .desktop .heroHeading h2{font-size:clamp(19px,4dvh,25px)}
+  .desktop .heroText p{font-size:12px;max-width:310px}
+  .desktop .metrics .metric{padding:0 9px}
+  .desktop :is(.spark,.live span,#appList .appRow small){display:none}
+  .desktop .live{padding:4px;margin:0}
+  .desktop .bottomGrid{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}
+  .desktop .profileCard .profile{padding:0 9px;gap:7px}
+  .desktop .chartCard .inline{gap:5px}
+  .desktop .timePick select{font-size:11px;padding:0 21px 0 7px}
+  .desktop .optGrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  .desktop #appList .appRow{padding-inline:6px;font-size:12px;gap:3px}
+  .desktop #appList .groupRows{gap:5px}
+  .desktop #focusFilter button:nth-child(2){flex:1.75}
+  .desktop #focus .stepTag{padding-inline:5px}
+  .desktop #focusPager{gap:4px}
+  .desktop #focusPager .iconBtn{width:28px}
+  .desktop .optGrid .link{font-size:12px}
+  .desktop #focus .switchRow small{display:none}
+  .desktop #focusFilter{gap:1px}
+  .desktop .optColumn .explain{font-size:11.5px}
+}
+@media(min-width:590px) and (min-height:390px) and (max-width:700px){
+  .desktop .titlebar .focusLink svg,.desktop .metricTitle .symbol,.desktop .head .status{display:none}
+  .desktop .metricTitle{color:var(--ink)}
+  .desktop .head nav{gap:10px}
+  .desktop .heroText{max-width:58%}
+  .desktop .hero .actions{gap:7px}
+  .desktop .heroText p{max-width:305px}
+  .desktop .detailLink{font-size:11.5px}
+  .desktop .optGrid .cardHead h2{font-size:14px}
+  .desktop #focusSearch{font-size:12px}
+}
+@media(min-width:590px) and (min-height:390px) and (max-height:750px){
+  .desktop .heroText p{font-size:clamp(12px,1.85dvh,14px)}
+  .desktop .optGrid .helpText,.desktop #focusInfo,.desktop #gameDescription,.desktop #saveInfo{display:none}
+  .desktop #appList .appRow small{display:none}
+  .desktop #appList .appRow{height:min(7.7dvh,56px)}
+  .desktop #focusList{--rowHeight:50px}
+  .desktop #focusFoot{font-size:12px}
+  .desktop .hero .actions{margin-top:var(--gap)}
+  .desktop #compare .summary{padding:9px;line-height:1.25}
+  .desktop .summary small{font-size:12px}
+}
+@media(min-width:590px) and (min-height:390px) and (max-height:620px){
+  .desktop .optGrid article>p:not(#focusLimitInfo),.desktop #focus .switchRow small{display:none}
+  .desktop #appList{gap:4px;margin-top:3px}
+  .desktop #appList details+details{padding-top:2px}
+  .desktop #appList .appRow{height:8.3dvh}
+  .desktop #appList .groupRows{gap:clamp(4px,1dvh,6px)}
+  .desktop #appList summary{min-height:25px;font-size:12px}
+  .desktop .formfield{font-size:12px;margin-top:1.7dvh}
+  .desktop .formfield .pick{margin-top:3px}
+  .desktop .optGrid .rateLabel{display:none}
+  .desktop .optGrid .rateShort{display:block}
+  .desktop .optColumn .cardHead{min-height:26px}
+  .desktop #focusList{--rowHeight:40px}
+  .desktop #focusList .appRow{gap:8px}
+  .desktop #focusList .appRow>span:nth-child(2){line-height:1.2}
+  .desktop #focusList .appRow small{font-size:11px}
+  .desktop .heroText p{margin-top:3px}
+  .desktop .hero .actions{margin-top:6px}
+  .desktop .heroHeading .badge{height:20px}
+  .desktop .chartCard .cardHead{min-height:26px}
+  .desktop .latencyStats :is(b,span){font-size:11.5px;line-height:1.1}
+  .desktop .profile svg{width:17px;height:17px}
+  .desktop .profile .radio{width:15px;height:15px}
+  .desktop .profileCard .profile{border-radius:8px}
+}
+@media(min-width:590px) and (min-height:390px) and (max-height:535px){
+  .desktop #accueil{grid-template-rows:var(--control) 20dvh 14.5dvh minmax(0,1fr)}
+  .desktop .heroText{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:clamp(5px,1.8dvh,9px) 12px;width:62%;max-width:none}
+  .desktop .heroHeading{gap:8px}
+  .desktop .heroText p{margin:0;max-width:100%;font-size:12px;line-height:1.25}
+  .desktop .hero .actions{grid-column:1/-1;margin:0}
+  .desktop #heroDesc:has(span){display:block}
+  .desktop .profileCard .profile{font-size:12px}
+  .desktop .latencyStats span{line-height:1.05;gap:2px 6px}
+  .desktop :is(.latencyStats,.detailLink){padding-top:4px}
+  .desktop .profileCard .profiles{gap:4px}
+  .desktop #focusSummary{padding:7px}
+  .desktop #focusSummary :is(b,small){line-height:1.2}
+  .desktop #focus .switchRow{padding-block:10px}
+  .desktop #focusLimitInfo{font-size:11.5px;line-height:1.3}
+  .desktop .optGrid .formfield{margin-top:1.35dvh}
+  .desktop .optGrid .formfield .pick{margin-top:2px}
+  .desktop .optGrid .formfield select{height:28px}
+  .desktop .optGrid #focusList{--rowHeight:32px}
+  .desktop #focusList .appRow small{display:none}
+  .desktop #focusList .appRow{max-height:42px}
+  .desktop #focusList .appRow .symbol{width:20px;height:20px}
+  .desktop #focusList .appRow .radio{width:15px;height:15px}
+  .desktop .resultsBar{height:26px}
+  .desktop #focusPager button{height:26px}
+  .desktop #focusFilter button{min-height:24px}
+  .desktop .searchBox input{height:28px}
+  .desktop #compare .summary{padding:6px}
+  .desktop #compare small{font-size:11.5px}
+  .desktop #chart text{font-size:10px}
+}
+@media(min-width:590px) and (min-height:390px) and (max-height:535px) and (max-width:1099px){
+  .desktop .heroText{display:block}
+  .desktop .hero .actions{margin-top:7px}
+  .desktop .heroText p{display:none}
+  .desktop .heroText:has(#heroDesc span) .heroHeading h2{display:none}
+  .desktop .heroText #heroDesc:has(span){position:absolute;inset:0 0 auto 65px;display:flex;line-height:23px}
+  .desktop .heroText #heroDesc span:last-child{flex:none}
+}
+@media(min-width:590px) and (min-height:390px) and (max-height:440px){
+  .desktop :is(.profileCard,.chartCard){padding:6px 9px;gap:3px}
+  .desktop .profileCard .profiles{gap:3px}
+  .desktop .profileCard .detailLink{min-height:21px}
+  .desktop .optGrid .card{padding-block:6px}
+  .desktop #appList .appRow{height:8dvh}
+}
+
+/* Les boutons d’action restent accessibles même si le texte est très long. */
+.desktop dialog{max-height:calc(100dvh - 16px);width:min(540px,94vw)}
+.desktop #modal{max-height:calc(100dvh - 20px);display:flex;flex-direction:column;padding:clamp(12px,2.4dvh,26px)}
+.desktop #modal :is(.cardHead,.actions){flex:none}
+.desktop #modal .actions{margin-top:clamp(8px,2dvh,20px)}
+.desktop #modal .dialogBody{margin:8px -5px 0;padding-inline:5px;overflow:auto;scrollbar-width:thin}
+.desktop #modal .dialogBody>.formfield:first-child{margin-top:3px}
+.desktop #modal .switchRow{padding-block:clamp(6px,1.3dvh,14px)}
+.desktop #modal .localImage{margin:10px 0}
+.desktop #modal .link{margin:0;min-height:32px}
+@media(min-width:590px) and (max-height:765px){
+  .desktop dialog{width:min(720px,94vw)}
+  .desktop #modal{font-size:13px}
+  .desktop #modalHeading{font-size:19px}
+  .desktop #modal .summary{padding:9px 12px;margin-top:8px}
+  .desktop #modal .dialogBody:has(#pref-auto){
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px
+  }
+  .desktop #modal .dialogBody:has(#pref-auto)>:not(label){grid-column:span 2}
+  .desktop #modal .dialogBody :is(p,small){font-size:12px;line-height:1.4;margin-top:5px}
+  .desktop #modal .switchRow{gap:6px}
+  .desktop #modal .localImage{margin:8px 0 0}
+  .desktop #modal .actions .btn{height:var(--control,32px)}
+  .desktop #modal .link{min-height:28px}
+}
+@media(min-width:590px) and (max-height:520px){
+  .desktop #modal{padding:10px 14px}
+  .desktop #modal .dialogBody{margin-top:4px}
+  .desktop #modal .dialogBody:has(#pref-auto) :is(small,p){font-size:11.5px;line-height:1.2;margin-top:2px}
+  .desktop #modal .localImage .btn{height:30px}
+  .desktop #modal .switchRow{padding-block:5px}
+  .desktop #modal .actions{margin-top:5px}
+  .desktop #modal .switchRow strong{font-size:12px}
+  .desktop #modal .summary small{line-height:1.2;margin-top:3px}
+}
+@media(min-width:590px) and (max-height:520px){
+  .desktop .report{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .desktop .report>div{display:block;min-width:0;padding:7px;line-height:1.35;font-size:11.5px}
+  .desktop .report svg{display:none}
+  .desktop .report b{display:block;font-size:14px;overflow-wrap:anywhere;margin-top:3px}
+  .desktop #modal .partialNote{margin-bottom:5px}
+}

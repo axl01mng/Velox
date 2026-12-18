@@ -54,14 +54,22 @@ history=history.filter(h=>h && Number.isFinite(h.t)&&[...metrics.map(m=>m[0]),"l
 let active=false,changing=false,until=0,controller=null,monitor=null,timeoutId=0,timer=0,failed=false,firstRun=true,appError='';
 let data={down:null,up:null,ping:null,jitter:null},samples={down:[],up:[],ping:[],jitter:[]},points=[],last=null;
 const elMetrics=$('#metrics'),dialog=$('#dialog');
+if(desktop){
+  const about=$('#download');
+  about.className='iconBtn';
+  about.title='À propos de Velox · Tests via Cloudflare';
+  about.setAttribute('aria-label','À propos de Velox');
+  $('.head .separator').after(about);
+}
 let toastTimer;
 const toast=$('#toast');
 function dismiss(){clearTimeout(toastTimer);toast.hidden=true}
 function notify(msg,delay=3800,kind='info',report=false){
   dismiss();
+  if(desktop)$('.page:not([hidden]) .titlebar').prepend(toast);
   toast.className=kind;
   toast.innerHTML=icon(kind==='ok'?'CircleCheck':'Info')+'<span></span>'+(report?'<button class="link" data-action="loadInfo">Voir le bilan</button>':'')+'<button class="iconBtn" aria-label="Fermer la notification" data-action="dismiss">'+icon('X')+'</button>';
-  toast.querySelector('span').textContent=msg;toast.hidden=false;
+  toast.querySelector('span').title=toast.querySelector('span').textContent=msg;toast.hidden=false;
   animate(toast,[{translate:'0 14px',opacity:.25},{translate:'0 0',opacity:1}],245);
   if(kind==='ok')pop(toast.firstChild);
   const expire=()=>{
@@ -375,7 +383,9 @@ async function detectApps(){
     commit();
     $$('#appList details').forEach(d=>{if(d.querySelector(':checked'))d.open=true});
   }catch{note.textContent='Détection indisponible. Vous pouvez choisir les applications manuellement.'}
-  finally{$('#detect').removeAttribute('aria-busy')}
+  finally{$('#detect').removeAttribute('aria-busy');note.title=note.textContent;
+    if(desktop&&getComputedStyle(note).display==='none')notify(note.textContent);
+  }
 }
 const options=(a,fn)=>a.map(v=>'<option value="'+v+'">'+fn(v)+'</option>').join('');
 $('#mode').innerHTML=options([0,1,2],v=>profiles[v].name);
@@ -386,8 +396,8 @@ $('#rate').innerHTML='<option value="auto">Automatique</option>'+options(rates,m
 $('#profiles').innerHTML=profiles.map(({icon:ic,name,color},i)=>'<button class="profile" style="--accent:'+color+'" data-action="profile" data-profile="'+i+'">'+icon(ic)+name+'<span class="radio"></span></button>').join('');
 const appGroups=[['Synchronisation',0,6],['Partage de fichiers',6,apps.length]];
 $('#appList').innerHTML=appGroups.map(([label,from,to],idx)=>{
-  const rows=apps.slice(from,to).map(([name,exe,ic,c],n)=>'<label class="appRow">'+symbol(ic,c)+'<span><strong>'+name+'</strong><small>'+exe+'</small></span><input type="checkbox" value="'+(from+n)+'" aria-label="Limiter '+name+'"></label>').join('');
-  return '<details '+(!idx||config.apps.some(i=>i>=from&&i<to)?'open':'')+'><summary>'+label+'<small></small>'+icon('ChevronDown')+'</summary><div class="groupRows">'+rows+'</div></details>';
+  const rows=apps.slice(from,to).map(([name,exe,ic,c],n)=>'<label class="appRow" title="'+exe+'">'+symbol(ic,c)+'<span><strong>'+name+'</strong><small>'+exe+'</small></span><input type="checkbox" value="'+(from+n)+'" aria-label="Limiter '+name+'"></label>').join('');
+  return '<details '+(desktop||!idx||config.apps.some(i=>i>=from&&i<to)?'open':'')+'><summary>'+label+'<small></small>'+icon('ChevronDown')+'</summary><div class="groupRows">'+rows+'</div></details>';
 }).join('');
 function showConfig(){
   const blocked=active||changing;
@@ -424,6 +434,7 @@ function showConfig(){
     $$('.profile').forEach(b=>b.setAttribute('aria-pressed','false'));
     if(!changing)$$('.boostBtn').forEach(b=>b.innerHTML=icon('Square')+'Arrêter le Focus');
   }else $('#profileDetail').href='#optimisation';
+  $('#profileDetail').title=$('#profileDetail span').textContent;
   updateClock();
 }
 function updateClock(){
@@ -433,10 +444,17 @@ function updateClock(){
   $('#focusTrack').hidden=!focusActive;
   if(active)document.body.style.setProperty('--done',Math.min(1,Math.max(0,1-t/((focusActive||config).duration*60))));
   if(focusActive&&!changing)$('#focusState').textContent='Actif · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
-  if(focusActive){$('#heroDesc').textContent='Priorité à '+focusActive.focus+' · '+Math.floor(t/60)+' min '+String(t%60).padStart(2,'0')+' s restantes.';return}
+  const desc=$('#heroDesc');
   const game=config.game?games[config.game][0]:'';
+  if(active){
+    if(!desc.firstElementChild)desc.innerHTML='<span></span><span></span>';
+    desc.firstElementChild.textContent=focusActive||game?'Priorité à '+(focusActive?.focus||game):profiles[config.profile].name+' · '+mb(config.rate)+' par application';
+    desc.lastElementChild.textContent=' · '+Math.floor(t/60)+' min '+String(t%60).padStart(2,'0')+' s restantes.';
+    desc.title=desc.textContent;
+    return;
+  }
   const base=config.profile===0?(game?'Priorisez les paquets de '+game+' sur les réseaux compatibles.':'Réduisez les pics de ping en limitant les envois en arrière-plan.'):'Libérez de la bande passante en limitant les envois en arrière-plan.';
-  $('#heroDesc').textContent=active?(game?'Priorité à '+game:profiles[config.profile].name+' · '+mb(config.rate)+' par application')+'. Fin dans '+Math.floor(t/60)+' min '+String(t%60).padStart(2,'0')+' s.':base;
+  desc.title=desc.textContent=base;
 }
 function commit(){save('options',config);showConfig()}
 function changeProfile(id){
@@ -510,7 +528,7 @@ function quickGame(){
 function windowsInfo(){
   if(!native&&!isReady()){dialog.close();location.hash='optimisation';notify('Sélectionnez une application à inclure dans votre profil.');return}
   if(native){
-    modal('Velox pour Windows','<p>Version 1.4 · Windows 10 et 11 x64. Velox fonctionne dans sa propre fenêtre et conserve les données sur ce PC. Les mesures réseau utilisent Cloudflare.</p><p>Le boost applique des règles temporaires de qualité de service (QoS). Le gain dépend du trafic des applications choisies et de la prise en charge par Windows.</p><p>Réduisez la fenêtre pour garder la priorité active. Quitter Velox arrête la session réseau.</p><p class="sm">Raccourcis · Ctrl + 1 à 4 pour changer de vue, Ctrl + virgule pour les paramètres.</p>',btn('close','Compris','','primary'));
+    modal('Velox pour Windows','<p>Version 1.4.1 · Windows 10 et 11 x64. Velox fonctionne dans sa propre fenêtre et conserve les données sur ce PC. Les mesures réseau utilisent Cloudflare.</p><p>Le boost applique des règles temporaires de qualité de service (QoS). Le gain dépend du trafic des applications choisies et de la prise en charge par Windows.</p><p>Réduisez la fenêtre pour garder la priorité active. Quitter Velox arrête la session réseau.</p><p class="sm">Raccourcis · Ctrl + 1 à 4 pour changer de vue, Ctrl + virgule pour les paramètres.</p>',btn('close','Compris','','primary'));
     return;
   }
   modal('Boost pour Windows','<p>Le navigateur peut tester la connexion. Pour appliquer les règles de priorité et d’envoi sur ce PC, utilisez Velox pour Windows 10 ou 11 (64 bits).</p>'+chooseGame()+recap()+
@@ -600,13 +618,14 @@ async function applyBoost(action){
   }catch{appError='session';active=false;focusActive=null;displayError(appError)}
   finally{changing=false;clearPing();showConfig();schedule(0);if(!$('#focus').hidden)focusMode.refresh()}
 }
-const focusMode=initFocus({native,api,icon,symbol,modal,btn,mb,minutes,notify,
+const focusMode=initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,notify,
   getState:()=>({active,changing,focus:focusActive,last}),propose:s=>{proposed=s}});
 function route(){
   const page=['optimisation','historique','focus'].includes(location.hash.slice(1))?location.hash.slice(1):'accueil';
   $$('.page').forEach(s=>s.hidden=s.id!==page);
   $$('nav a').forEach(a=>{a.classList.toggle('selected',a.dataset.page===page);if(a.dataset.page===page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(page==='focus')focusMode.refresh();
+  if(desktop&&!toast.hidden)$('#'+page+' .titlebar').prepend(toast);
   transitionTo(page);
   document.title='Velox • '+$('#'+page+' h1').textContent;
   if(connectedToDesktop)window.runtime.WindowSetTitle(document.title);
@@ -614,6 +633,11 @@ function route(){
 }
 const actions={
   dismiss,
+  tips:()=>modal('Conseil réseau',$('#diag p').outerHTML+'<p>'+$('#detectionNote').textContent+'</p>'+
+    ($('#gameField').hidden?'':'<p>'+$('#gameDescription').textContent+'</p>')+
+    '<p>'+autoLabel()+'</p><p>'+$('#saveInfo').textContent+'</p>',btn('close','Compris','','primary')),
+  rules:()=>modal('Règles temporaires','<p>'+$('#focusInfo').textContent+'</p>'+
+    $$('#focus .diag p').map(p=>p.outerHTML).join('')+'<p>'+$('#focusLimitInfo').textContent+'</p><p>'+$('#focusFoot').textContent+'</p>',btn('close','Compris','','primary')),
   refreshFocus:focusMode.refresh,startFocus:focusMode.confirm,stopFocus:()=>applyBoost('stop'),source:sourceInfo,
   boost,settings,windows:windowsInfo,profiles:showProfiles,loadInfo,detect:detectApps,
   upload:()=>$('#customArt').click(),
@@ -654,7 +678,7 @@ function begin(){
 }
 document.addEventListener('visibilitychange',()=>{pauseMonitor();if(document.hidden)controller?.abort();begin();if(native&&!document.hidden)status()});
 if(native){
-  $('#download').innerHTML=icon('Monitor')+'Velox 1.4 · Windows';
+  $('#download').innerHTML=desktop?icon('Info'):icon('Monitor')+'Velox 1.4.1 · Windows';
   status(true).then(begin);
   async function check(){await status();setTimeout(check,active?2000:7000)}
   setTimeout(check,3000);setInterval(updateClock,1000);

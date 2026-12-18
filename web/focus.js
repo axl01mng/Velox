@@ -13,7 +13,7 @@ const same=(a,b)=>a.toLowerCase()===b.toLowerCase();
 const targetName=s=>presets.find(p=>same(s,p[1]))?.[0]??apps.find(a=>same(a[1],s))?.[0]??s.replace(/\.exe$/i,'');
 const iconFor=name=>!name?'Monitor':games.slice(1).some(g=>g.slice(1).some(exe=>same(exe,name)))?'Gamepad2':presets.slice(2,5).some(p=>same(p[1],name))?'Globe':'AppWindow';
 
-export function initFocus({native,api,icon,symbol,modal,btn,mb,minutes,notify,getState,propose}){
+export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,notify,getState,propose}){
   let selected='',names=[],first=true,busy=false,error='',seq=0;
   let previousState='false|false|',filter='all';
   const filters=Array.from(document.querySelectorAll('#focusFilter button'));
@@ -42,13 +42,49 @@ export function initFocus({native,api,icon,symbol,modal,btn,mb,minutes,notify,ge
     const rate=valid?cap(last.up,competing.length,last.loadedUp,last.ping):128;
     return {profile:0,apps:competing,duration:+duration.value,rate,auto:true,focus:selected};
   }
-  function drawList(){
+  // Measure the space left by the search, filters and page controls.
+  // Keep the selected or keyboard-focused app visible through a resize.
+  const pager=$('#focusPager'),prev=pager.firstElementChild,next=pager.lastElementChild;
+  let page=0,capacity=1,matches=[];
+  function pageSize(){
+    const style=getComputedStyle(list);
+    const height=parseFloat(style.getPropertyValue('--rowHeight'));
+    if(!desktop||!height)return Infinity;
+    const gap=parseFloat(style.rowGap);
+    return Math.max(1,Math.floor((list.clientHeight+gap)/(height+gap)));
+  }
+  function changePage(n,index){
+    page=n;
+    drawList(true);
+    if(index!=null)list.children[index]?.focus();
+    else if(document.activeElement===document.body)(prev.disabled?next:prev).focus();
+  }
+  prev.onclick=()=>changePage(page-1);
+  next.onclick=()=>changePage(page+1);
+  if(desktop)new ResizeObserver(()=>{
+    if(!list.clientHeight||pageSize()===capacity)return;
+    const row=list.querySelector('button:focus');
+    const focused=row?.title;
+    const anchor=focused||list.querySelector('[aria-pressed=true]')?.title||list.querySelector('button')?.title;
+    drawList(false,anchor);
+    if(focused)list.children[matches.indexOf(focused)%capacity]?.focus();
+  }).observe(list);
+  function drawList(keepPage=false,anchor=selected){
     const {active,changing}=getState();
     const needle=search.value.trim().toLowerCase();
-    const matches=names.filter(name=>{
+    matches=names.filter(name=>{
       if(filter!=='all'&&(!name||((filter==='games')!==(iconFor(name)==='Gamepad2'))))return false;
       return (name+' '+targetName(name)).toLowerCase().includes(needle);
     });
+    capacity=pageSize();
+    const paged=Number.isFinite(capacity);
+    const pages=paged?Math.ceil(matches.length/capacity):1;
+    if(keepPage!==true)page=paged&&anchor?Math.floor(matches.indexOf(anchor)/capacity):0;
+    page=Math.max(0,Math.min(pages-1,page));
+    pager.hidden=pages<=1||busy||!!error;
+    prev.disabled=page===0;next.disabled=page+1>=pages;
+    pager.querySelector('span').textContent=(page+1)+' / '+pages;
+    if(paged)list.style.setProperty('--slots',capacity);
     list.setAttribute('aria-busy',busy);
     list.replaceChildren();
     if(busy||error||!matches.length){
@@ -56,9 +92,10 @@ export function initFocus({native,api,icon,symbol,modal,btn,mb,minutes,notify,ge
       empty.textContent=busy?'Recherche des applications…':error||(needle||filter!=='all'?'Aucun résultat. Essayez un autre nom ou le filtre Tout.':'Ouvrez l’application, puis cliquez sur Actualiser.');
       list.appendChild(empty);
     }else{
-      for(const name of matches){
+      const visible=paged?matches.slice(page*capacity,(page+1)*capacity):matches;
+      for(const name of visible){
         const row=document.createElement('button');
-        row.type='button';row.className='appRow';
+        row.type='button';row.className='appRow';row.title=name;
         row.innerHTML=symbol(iconFor(name),'#72a5ff')+'<span><strong></strong><small></small></span><span class="radio"></span>';
         row.querySelector('strong').textContent=targetName(name);
         row.querySelector('small').textContent=name||'Afficher la liste à l’ouverture de Velox';
@@ -75,9 +112,9 @@ export function initFocus({native,api,icon,symbol,modal,btn,mb,minutes,notify,ge
       }
     }
     const picked=list.querySelector('[aria-pressed=true]');
-    list.scrollTop=selected&&picked?Math.max(0,picked.offsetTop-list.offsetTop-list.clientHeight/2+picked.offsetHeight/2):0;
+    if(!paged)list.scrollTop=selected&&picked?Math.max(0,picked.offsetTop-list.offsetTop-list.clientHeight/2+picked.offsetHeight/2):0;
     const count=matches.filter(Boolean).length;
-    $('#focusMessage').textContent=busy||error?'':count+(native?' programme':' suggestion')+(count>1?'s':'')+(native?' dans cette session.':' · La détection se fait sous Windows.');
+    $('#focusMessage').textContent=busy||error?'':count+(native?' programme':' suggestion')+(count>1?'s':'')+(desktop?'':native?' dans cette session.':' · La détection se fait sous Windows.');
   }
   function paint(){
     const {active,changing,focus}=getState();
@@ -89,6 +126,7 @@ export function initFocus({native,api,icon,symbol,modal,btn,mb,minutes,notify,ge
     state.classList.toggle('ready',!!name&&!busy&&!changing&&(!active||!!focus));
     summary.querySelector('b').textContent=name?targetName(name):native?'Aucune application choisie':'Choisir sur mon PC';
     summary.querySelector('small').textContent=focus?'Focus actif · TCP et UDP':name?'Trafic TCP et UDP · '+name:'Règles de priorité Windows';
+    summary.title=name;
     if(focus){duration.value=c.duration;limit.checked=c.apps.length>0}
     duration.disabled=limit.disabled=active||changing;
     search.disabled=active||changing||busy;
@@ -96,6 +134,7 @@ export function initFocus({native,api,icon,symbol,modal,btn,mb,minutes,notify,ge
     $('#refreshFocus').setAttribute('aria-busy',busy);
     filters.forEach(el=>el.disabled=active||changing||busy);
     $('#focusLimitInfo').textContent=!limit.checked?'Aucune autre application ne sera limitée.':!native?'Velox proposera de plafonner les envois des logiciels reconnus ouverts sur votre PC.':c.apps.length?mb(c.rate)+' par application · '+c.apps.map(i=>apps[i][0]).join(', '):'Aucun logiciel de synchronisation ou de partage compatible détecté en concurrence.';
+    $('#focusLimitInfo').title=$('#focusLimitInfo').textContent;
     const buttons=$('#focusButtons');
     if(native){
       const html=btn(active?'stopFocus':'startFocus',changing?'Veuillez patienter…':active?(focus?'Arrêter le Focus':'Arrêter le boost'):'Activer le Focus',active?'Square':'Crosshair','wide primary');
@@ -156,7 +195,7 @@ export function initFocus({native,api,icon,symbol,modal,btn,mb,minutes,notify,ge
     if(e.key==='ArrowDown' || e.key==='Enter'){
       const match=list.querySelector('button:not(:disabled)');
       if(!match)return;
-      if(e.key==='Enter'&&list.children.length===1)match.click();
+      if(e.key==='Enter'&&matches.length===1)match.click();
       match.focus();e.preventDefault();
     }
   };
@@ -164,9 +203,20 @@ export function initFocus({native,api,icon,symbol,modal,btn,mb,minutes,notify,ge
     if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
     e.preventDefault();
     const row=e.target;
+    if(Number.isFinite(capacity)){
+      const index=matches.indexOf(row.title);
+      const target=e.key==='Home'?0:e.key==='End'?matches.length-1:index+(e.key==='ArrowDown'?1:-1);
+      if(target<0)search.focus();
+      else if(target<matches.length){
+        const n=Math.floor(target/capacity);
+        if(n===page)list.children[target%capacity].focus();
+        else changePage(n,target%capacity);
+      }
+      return;
+    }
     const next=e.key==='Home'?list.firstElementChild:e.key==='End'?list.lastElementChild:e.key==='ArrowDown'?row.nextElementSibling:row.previousElementSibling||search;
     next?.focus();
   };
-  search.oninput=drawList;limit.onchange=duration.onchange=paint;
+  search.oninput=()=>drawList(false,'');limit.onchange=duration.onchange=paint;
   return {sync,refresh,confirm};
 }

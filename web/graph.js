@@ -22,7 +22,7 @@ export function drawChart(plot,series,seconds,emptyText,live=true){
   const top=10,bottom=height-28,left=step>=250?59:49,right=width-9;
   const x=i=>left+(right-left)*i,y=v=>bottom-(bottom-top)*v/(4*step);
   let html=grad('fill','#347fff');
-  for(let i=0;i<=4;i++){
+  for(let i=0;i<=4;i+=height<100?2:1){
     const cy=y(step*i);
     html+='<text x="0" y="'+(cy+4)+'">'+step*i+' ms</text><path d="M'+left+' '+cy+'H'+right+'" stroke="#2c3444" stroke-dasharray="4 5"/>';
   }

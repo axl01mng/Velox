@@ -11,6 +11,7 @@
   <link rel="preload" as="image" href="/eye.png">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/motion.css">
+  <link rel="stylesheet" href="/desktop.css">
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -93,7 +94,10 @@
       </div>
     </section>
     <section id="optimisation" class="page" hidden>
-      <div class="titlebar"><h1>Optimisation</h1><a class="btn back" href="#accueil"><i data-i="ArrowLeft"></i>Retour</a></div>
+      <div class="titlebar"><h1>Optimisation</h1>
+        <div class="inline"><button class="link desktopOnly" data-action="tips"><i data-i="Lightbulb"></i>Conseil réseau</button>
+          <a class="btn back" href="#accueil"><i data-i="ArrowLeft"></i>Retour</a>
+        </div></div>
       <div class="grid optGrid">
         <article class="card">
           <div class="cardHead"><h2>Applications à limiter</h2><button id="detect" class="link" data-action="detect" hidden><i data-i="RefreshCw"></i>Détecter</button></div>
@@ -110,7 +114,7 @@
               <label class="formfield">Jeu prioritaire<div class="pick"><select id="game"></select><i data-i="ChevronDown"></i></div></label>
               <p class="explain" id="gameDescription"></p>
             </div>
-            <label class="formfield">Débit d’envoi maximal par application<div class="pick"><select id="rate"></select><i data-i="ChevronDown"></i></div></label>
+            <label class="formfield"><span class="rateLabel">Débit d’envoi maximal par application</span><span class="desktopOnly rateShort">Envoi par appli</span><div class="pick"><select id="rate"></select><i data-i="ChevronDown"></i></div></label>
             <p class="explain" id="autoRate"></p>
             <label class="formfield">Durée du boost<div class="pick"><select id="duration"></select><i data-i="ChevronDown"></i></div></label>
             <button class="btn primary boostBtn wide" data-action="boost"><i data-i="Zap"></i>Activer le boost</button>
@@ -121,7 +125,10 @@
       </div>
     </section>
     <section id="focus" class="page" hidden>
-      <div class="titlebar"><h1>Mode Focus</h1><a class="btn back" href="#accueil"><i data-i="ArrowLeft"></i>Retour</a></div>
+      <div class="titlebar"><h1>Mode Focus</h1>
+        <div class="inline"><button class="link desktopOnly" data-action="rules"><i data-i="ShieldCheck"></i>Règles temporaires</button>
+          <a class="btn back" href="#accueil"><i data-i="ArrowLeft"></i>Retour</a>
+        </div></div>
       <div class="grid optGrid focusGrid">
         <article class="card">
           <div class="cardHead"><h2 id="focusPickerTitle">Application prioritaire</h2>
@@ -135,7 +142,14 @@
             <button type="button" aria-pressed="false" data-filter="other">Autres</button>
           </div>
           <div id="focusList" class="appList" role="group" aria-labelledby="focusPickerTitle"></div>
-          <div id="focusMessage" class="explain" role="status"></div>
+          <div class="resultsBar">
+            <div id="focusMessage" class="explain" role="status"></div>
+            <div id="focusPager" class="inline" hidden>
+              <button class="iconBtn bordered" aria-label="Page précédente" aria-controls="focusList"><i data-i="ArrowLeft"></i></button>
+              <span aria-live="polite"></span>
+              <button class="iconBtn bordered" aria-label="Page suivante" aria-controls="focusList"><i data-i="ArrowLeft"></i></button>
+            </div>
+          </div>
         </article>
         <div class="optColumn">
           <article class="card">

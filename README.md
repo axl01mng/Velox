@@ -2,7 +2,7 @@
   <img src="assets/mark.svg" width="82" height="82" alt="">
 </p>
 
-# Velox 1.4
+# Velox 1.4.1
 
 Velox est une application de bureau portable pour Windows 10 et 11 x64. Elle mesure la latence au repos et pendant les transferts, puis permet de tester l’effet d’une priorité réseau sur une application ouverte.
 
@@ -19,6 +19,10 @@ Velox s’ouvre dans sa propre fenêtre, avec une icône dans la barre des tâch
 5. Pour vérifier le résultat, comparez deux tests complets dans les mêmes conditions, avec et sans priorité. Pour un jeu, contrôlez également son propre indicateur de latence sur le même serveur.
 
 **Réduire la fenêtre** laisse le Focus actif. **Fermer la fenêtre** demande confirmation si une priorité est active, puis arrête la session. Les touches Ctrl + 1 à 4 ouvrent les différentes vues. Ctrl + virgule ouvre les paramètres.
+
+La disposition s’adapte à la taille de la fenêtre. Les commandes restent visibles quand vous la réduisez. Dans **Focus**, utilisez les flèches en bas de la liste pour changer de page ou tapez le nom du programme. Dans **Historique**, seul le tableau des résultats défile. À un niveau de zoom très élevé, un défilement de secours préserve l’accès aux commandes.
+
+Pour mettre à jour Velox 1.4.0, arrêtez la session en cours, quittez Velox et remplacez `Velox.exe`.
 
 Pour passer de la version 1.3 à la version 1.4, arrêtez le boost, fermez les anciens onglets et attendez environ trois minutes. Le profil de l’application est séparé de celui du navigateur. Vous pouvez exporter vos anciens résultats en CSV depuis la version 1.3 avant de la quitter.
 
@@ -40,6 +44,7 @@ Le fichier `dist/Velox.exe` contient l’interface et ses ressources. Vous pouve
 
 - `npm run build` génère le dossier `site/` intégré par Go. Lancez cette commande avant tout appel direct à `go test` ou à `go build`.
 - `npm test` reconstruit l’interface et lance les tests JavaScript et Go. Les tests simulent les opérations privilégiées et les réponses ICMP.
+- Après la compilation, `python tests/layout.py` contrôle la visibilité des commandes et la pagination avec Playwright pour Python et Chromium. Le test simule la fenêtre Windows.
 - `npm run windows` reconstruit l’interface et compile l’exécutable x64. Les ressources d’icône et de manifeste sont incluses dans `rsrc_windows_amd64.syso`. Après modification de `winres/`, régénérez ce fichier avec `go-winres make --arch amd64` (version 0.3.3).
 
 ## Fonctionnement et confidentialité
