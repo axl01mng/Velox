@@ -26,6 +26,16 @@ function Test-VeloxWindow([string]$Expected) {
         $second = Start-Process -FilePath $exe -WorkingDirectory $root -PassThru
         if (-not $second.WaitForExit(12000)) { throw 'Second instance did not exit' }
         if ($second.ExitCode -ne 0 -or $app.HasExited) { throw 'Single instance check failed' }
+        if ($Expected -eq 'Mode Focus') {
+            # Exercise the portable update swap on the isolated running copy.
+            $next = Join-Path $root 'next.tmp'
+            Copy-Item -LiteralPath $exe -Destination $next
+            Set-Content -LiteralPath $next -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" -Encoding ascii
+            [System.IO.File]::Move($exe, "$exe.bak")
+            [System.IO.File]::Move($next, $exe)
+            if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne $env:SHA256) { throw 'Replacement failed' }
+            if ((Get-Content -LiteralPath $exe -Stream Zone.Identifier -Raw) -notmatch 'ZoneId=3') { throw 'Lost Windows security marker' }
+        }
         if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(15000)) { throw 'Window did not close' }
         if ($app.ExitCode -ne 0) { throw "Exit code $($app.ExitCode)" }
         Write-Output 'Single instance, no web listener and clean shutdown confirmed.'

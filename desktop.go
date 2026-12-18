@@ -8,8 +8,10 @@ import (
 // Desktop exposes only the operations used by the bundled interface. No
 // URL, shell command, destination address or file path is accepted from JS.
 type Desktop struct {
-	s    *session
-	save func(string) (bool, error)
+	s        *session
+	save     func(string) (bool, error)
+	updates  *updateService
+	updating bool // protected by s.Mutex
 }
 
 type applicationList struct {
@@ -33,7 +35,7 @@ func (d *Desktop) Start(c settings) result {
 	s := d.s
 	s.Lock()
 	defer s.Unlock()
-	if s.closing || !c.valid() {
+	if s.closing || d.updating || !c.valid() {
 		return result{Error: "failed"}
 	}
 	if !s.state.Active {

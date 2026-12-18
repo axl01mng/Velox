@@ -2,13 +2,13 @@
   <img src="assets/mark.svg" width="82" height="82" alt="">
 </p>
 
-# Velox 1.4.1
+# Velox 1.5.0
 
 Velox est une application de bureau portable pour Windows 10 et 11 x64. Elle mesure la latence au repos et pendant les transferts, puis permet de tester l’effet d’une priorité réseau sur une application ouverte.
 
 **[Télécharger Velox.exe pour Windows 10 et 11 x64](https://github.com/axl01mng/Velox/releases/latest/download/Velox.exe)** · [Empreinte SHA-256](https://github.com/axl01mng/Velox/releases/latest/download/SHA256.txt) · [Notes de version](https://github.com/axl01mng/Velox/releases/latest)
 
-Velox s’ouvre dans sa propre fenêtre, avec une icône dans la barre des tâches. L’application utilise le composant [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), généralement déjà présent sur Windows. Si nécessaire, Velox propose son installation. L’exécutable est non signé, Windows peut donc afficher un avertissement d’éditeur inconnu.
+Velox s’ouvre dans sa propre fenêtre, avec une icône dans la barre des tâches. L’application utilise le composant [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), généralement déjà présent sur Windows. Si nécessaire, Velox propose son installation. Chaque publication depuis la 1.5.0 fournit une attestation de provenance signée par GitHub. Windows peut indiquer « Éditeur inconnu » car l’exécutable n’a pas de certificat Authenticode.
 
 ## Utilisation
 
@@ -22,7 +22,7 @@ Velox s’ouvre dans sa propre fenêtre, avec une icône dans la barre des tâch
 
 La disposition s’adapte à la taille de la fenêtre. Les commandes restent visibles quand vous la réduisez. Dans **Focus**, utilisez les flèches en bas de la liste pour changer de page ou tapez le nom du programme. Dans **Historique**, seul le tableau des résultats défile. À un niveau de zoom très élevé, un défilement de secours préserve l’accès aux commandes.
 
-Pour mettre à jour Velox 1.4.0, arrêtez la session en cours, quittez Velox et remplacez `Velox.exe`.
+Pour passer de Velox 1.4.x à la 1.5.0, arrêtez la session en cours, quittez Velox et remplacez `Velox.exe`.
 
 Pour passer de la version 1.3 à la version 1.4, arrêtez le boost, fermez les anciens onglets et attendez environ trois minutes. Le profil de l’application est séparé de celui du navigateur. Vous pouvez exporter vos anciens résultats en CSV depuis la version 1.3 avant de la quitter.
 
@@ -30,9 +30,25 @@ Le profil **Ping minimal** peut diminuer les pics de latence quand des envois co
 
 Le [guide Windows](LISEZ-MOI.txt) détaille les profils, les limites, le mode de réduction des animations et le retrait des règles.
 
+## Mises à jour et provenance
+
+Le bouton aux deux flèches en haut à droite ouvre **Version et mises à jour**. La recherche automatique est activée par défaut. Velox demande la dernière version stable à GitHub une fois par jour lorsque la fenêtre est ouverte et qu’aucun test ni boost n’est actif. Une proposition en attente est revalidée au prochain lancement. **Vérifier** lance une recherche immédiate. Vous pouvez désactiver la recherche automatique dans cette même fenêtre. GitHub reçoit l’adresse IP de la connexion. Les mesures réseau et la liste des programmes restent hors de cette requête.
+
+1. Cliquez sur **Mettre à jour** et terminez tout test ou session en cours.
+2. Choisissez **Installer et quitter**. Velox vérifie la signature de provenance, le numéro de version et l’empreinte SHA-256 avant de remplacer le fichier. En cas d’échec de la vérification, l’installation est bloquée.
+3. Rouvrez l’exécutable au même emplacement. L’ancien reste disponible avec le suffixe de sa version et l’extension `.bak`. Une installation dans un dossier personnel accessible en écriture sur un disque NTFS est recommandée.
+
+Pour contrôler un premier téléchargement avec une version récente de [GitHub CLI](https://cli.github.com/), placez-vous dans le dossier du fichier et exécutez la commande suivante.
+
+```powershell
+gh attestation verify Velox.exe --repo axl01mng/Velox --signer-workflow axl01mng/Velox/.github/workflows/windows-release.yml
+```
+
+[Preuve Sigstore de la dernière publication](https://github.com/axl01mng/Velox/releases/latest/download/Velox.sigstore.json) · [Attestations du projet](https://github.com/axl01mng/Velox/attestations)
+
 ## Compiler depuis les sources
 
-Installez [Go](https://go.dev/dl/) 1.26 ou ultérieur et [Node.js](https://nodejs.org/) 22 ou ultérieur avec npm. Dans le dossier du dépôt, exécutez les commandes suivantes.
+Installez [Go](https://go.dev/dl/) 1.27.3 ou ultérieur et [Node.js](https://nodejs.org/) 22 ou ultérieur avec npm. Dans le dossier du dépôt, exécutez les commandes suivantes.
 
 ```sh
 npm ci
@@ -62,6 +78,8 @@ Les mesures utilisent Cloudflare. Windows tente un ping ICMP vers `1.1.1.1` et p
 | `main_windows.go`, `ping_windows.go` | Lancement, détection des applications et ping ICMP |
 | `desktop.go`, `desktop_windows.go` | Fenêtre Windows, dialogue de sauvegarde et commandes Wails |
 | `policy.go`, `session.go`, `common.go` | Validation, règles réseau et sessions |
+| `update.go`, `update_windows.go`, `replace.go` | Détection des versions, téléchargement et remplacement avec sauvegarde |
+| `provenance.go`, `signing/` | Validation de la signature et racines publiques Sigstore |
 | `preview.go` | Aperçu hors Windows sans accès aux processus locaux |
 | `tests/`, `*_test.go` | Tests automatisés |
 

@@ -1,0 +1,9 @@
+# Vérification des publications
+
+Le fichier `trusted_root.json` contient les racines **publiques** du service Sigstore. Il a été téléchargé et vérifié par le client TUF de sigstore-go v1.4.2, puis intégré à l’exécutable. Son SHA-256 est `6494e21ea73fa7ee769f85f57d5a3e6a08725eae1e38c755fc3517c9e6bc0b66`. Il correspond au fichier `examples/trusted-root-public-good.json` de cette version.
+
+Avant une publication, vérifiez les rotations de clés du service public. Pour actualiser les racines avec la bibliothèque Go, initialisez `tuf.New(tuf.DefaultOptions().WithDisableLocalCache())`, lisez `GetTarget("trusted_root.json")` et vérifiez le résultat avec `root.NewTrustedRootFromJSON`. Examinez les changements avant de publier. Les clients doivent recevoir les nouvelles racines avant tout changement incompatible du service de signature.
+
+Le workflow de publication contrôle l’empreinte de référence avant de tester le binaire sous Windows. Le dernier job reçoit les droits de signature et atteste deux fichiers dans une déclaration SLSA. Le premier est `Velox.exe`. Le second est `version.txt`, constitué du tag exact avec le préfixe v et un saut de ligne LF. Le client reconstruit ce second sujet pour éviter le réétiquetage d’un ancien exécutable. Il vérifie aussi le certificat du workflow sur main, le dépôt, le commit, le journal de transparence, l’horodatage et les deux empreintes.
+
+Pour tester une publication avant de la rendre publique, placez l’exécutable et son fichier `Velox.sigstore.json` dans le même dossier. Après `npm run build`, indiquez son chemin absolu dans `VELOX_VERIFY_DIR` et le SHA complet du commit dans `VELOX_VERIFY_COMMIT`, puis exécutez `go test -run TestSignedDistribution -count=1 .`. Ce test utilise la même vérification que le client et s’assure qu’une altération du fichier, du tag ou du commit est rejetée.

@@ -1,3 +1,5 @@
+import {initUpdates} from './updates.js';
+import {version} from '../package.json';
 import {animate,appear,initMotion,pop,reduceMotion,reveal} from './motion.js';
 import {initFocus} from './focus.js';
 import {makePing} from './ping.js';
@@ -503,7 +505,7 @@ function settings(){
     row('reduce','Réduire les animations','Le réglage de réduction des mouvements du système est toujours respecté.')+
     '<div class="localImage">'+btn('upload','Changer le fond','Image')+'<button class="link" data-action="resetArt">Fond d’origine</button></div><p class="sm">Image stockée localement · PNG, JPG ou WebP (3 Mo max.).</p>'+
     '<p class="sm">Les tests contactent Cloudflare (speed.cloudflare.com et, sur Windows, 1.1.1.1), qui reçoit votre adresse IP. Le test complet utilise jusqu’à 20 Mo. Les mesures HTTP restent indicatives.</p>'+
-    '<button class="link" data-action="windows">'+icon('Monitor')+(native?'À propos de Velox':'Télécharger la version Windows')+'</button>',
+    '<button class="link" data-action="windows">'+icon('Monitor')+(desktop?'Version et mises à jour':native?'À propos de Velox':'Télécharger la version Windows')+'</button>',
     btn('save','Enregistrer','CircleCheck','primary'));
 }
 function recap(){
@@ -525,10 +527,12 @@ function quickGame(){
     $('#quickGame')?.focus();
   };
 }
+let updates;
 function windowsInfo(){
+  if(updates){updates.show();return}
   if(!native&&!isReady()){dialog.close();location.hash='optimisation';notify('Sélectionnez une application à inclure dans votre profil.');return}
   if(native){
-    modal('Velox pour Windows','<p>Version 1.4.1 · Windows 10 et 11 x64. Velox fonctionne dans sa propre fenêtre et conserve les données sur ce PC. Les mesures réseau utilisent Cloudflare.</p><p>Le boost applique des règles temporaires de qualité de service (QoS). Le gain dépend du trafic des applications choisies et de la prise en charge par Windows.</p><p>Réduisez la fenêtre pour garder la priorité active. Quitter Velox arrête la session réseau.</p><p class="sm">Raccourcis · Ctrl + 1 à 4 pour changer de vue, Ctrl + virgule pour les paramètres.</p>',btn('close','Compris','','primary'));
+    modal('Velox pour Windows','<p>Version '+version+' · Windows 10 et 11 x64. Velox fonctionne dans sa propre fenêtre et conserve les données sur ce PC. Les mesures réseau utilisent Cloudflare.</p><p>Le boost applique des règles temporaires de qualité de service (QoS). Le gain dépend du trafic des applications choisies et de la prise en charge par Windows.</p><p>Réduisez la fenêtre pour garder la priorité active. Quitter Velox arrête la session réseau.</p><p class="sm">Raccourcis · Ctrl + 1 à 4 pour changer de vue, Ctrl + virgule pour les paramètres.</p>',btn('close','Compris','','primary'));
     return;
   }
   modal('Boost pour Windows','<p>Le navigateur peut tester la connexion. Pour appliquer les règles de priorité et d’envoi sur ce PC, utilisez Velox pour Windows 10 ou 11 (64 bits).</p>'+chooseGame()+recap()+
@@ -678,7 +682,8 @@ function begin(){
 }
 document.addEventListener('visibilitychange',()=>{pauseMonitor();if(document.hidden)controller?.abort();begin();if(native&&!document.hidden)status()});
 if(native){
-  $('#download').innerHTML=desktop?icon('Info'):icon('Monitor')+'Velox 1.4.1 · Windows';
+  if(desktop)updates=initUpdates({desktop,modal,icon,read,save,notify,isBusy:()=>!!controller||changing||active});
+  else $('#download').innerHTML=icon('Monitor')+'Velox '+version+' · Windows';
   status(true).then(begin);
   async function check(){await status();setTimeout(check,active?2000:7000)}
   setTimeout(check,3000);setInterval(updateClock,1000);

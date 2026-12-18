@@ -19,6 +19,8 @@ const names=['OneDrive.exe', 'Discord.exe', 'VeryLongName'.repeat(18)+'.exe',
 window.runtime={WindowSetTitle(){}};
 window.go={main:{Desktop:{
     Status:async()=>state,
+    CheckUpdate:async()=>window.proposedTag || '',
+    InstallUpdate:async tag=>{window.requestedTag=tag;return 'signature'},
     Apps:async()=>({names}),
     Detect:async()=>({games:[2,6],apps:[0,1,2,3,4,5,6,7,8]}),
     Start:async config=>state={config,active:true,until:Date.now()+3600000},
@@ -72,6 +74,22 @@ def run(browser):
     find = page.locator
     expect(find('#accueil')).to_be_visible()
     check_sizes(page)
+    find('#download').click()
+    expect(find('#autoUpdates')).to_be_checked()
+    find('#autoUpdates').uncheck()
+    find('#checkUpdate').click()
+    expect(find('#updateStatus')).to_have_text('Velox est à jour.')
+    page.evaluate("window.proposedTag='v99.1.0'")
+    find('#checkUpdate').click()
+    expect(find('#getUpdate')).to_be_enabled()
+    check_sizes(page)
+    find('#getUpdate').click()
+    check_sizes(page)
+    assert page.evaluate('!window.requestedTag')
+    find('#installUpdate').click()
+    expect(find('#updateStatus')).to_contain_text('Installation bloquée')
+    assert page.evaluate('window.requestedTag') == 'v99.1.0'
+    page.keyboard.press('Escape')
     page.keyboard.press('Control+,')
     expect(find('#pref-auto')).to_be_visible()
     check_sizes(page)
@@ -102,6 +120,12 @@ def run(browser):
     check_sizes(page)
     find('[data-action=apply]').click()
     expect(find('[data-action=stopFocus]')).to_be_enabled()
+    find('#download').click()
+    expect(find('#autoUpdates')).not_to_be_checked()
+    find('#checkUpdate').click()
+    find('#getUpdate').click()
+    expect(find('#updateStatus')).to_contain_text('Terminez')
+    page.keyboard.press('Escape')
     check_sizes(page)
     page.keyboard.press('Control+1')
     expect(find('#heroDesc')).to_contain_text('VeryLongName')

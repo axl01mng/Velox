@@ -339,3 +339,16 @@
   .desktop .report b{display:block;font-size:14px;overflow-wrap:anywhere;margin-top:3px}
   .desktop #modal .partialNote{margin-bottom:5px}
 }
+
+.desktop #download.updateReady{color:#86b6ff}
+.desktop #download.updateReady::after{
+  content:'';position:absolute;top:2px;right:2px;width:8px;height:8px;
+  background:var(--green);box-shadow:0 0 0 2px var(--bg);border-radius:50%
+}
+.desktop .updateVersion>svg{color:#85b3ff;width:22px;height:22px}
+.desktop #modal .updateVersion{margin-top:0}
+.desktop #updateStatus.available{color:var(--green)}
+.desktop #updateStatus.warning{color:#ffcb88}
+.desktop #checkUpdate[aria-busy=true] svg{animation:spin 1s linear infinite}
+.desktop #modal:has(#autoUpdates) .switchRow{justify-content:space-between}
+.desktop #modal:has(#autoUpdates) .dialogBody{padding-bottom:3px}

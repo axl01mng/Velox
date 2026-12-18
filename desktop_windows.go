@@ -120,6 +120,7 @@ func runDesktop(s *session) error {
 	var appCtx context.Context
 	ready := make(chan struct{})
 	d := &Desktop{s: s, save: func(data string) (bool, error) { <-ready; return saveCSV(appCtx, data) }}
+	d.updates = windowsUpdates(func() { <-ready; wruntime.Quit(appCtx) })
 	err = wails.Run(&options.App{
 		Title: "Velox", Width: width, Height: height, MinWidth: 640, MinHeight: 440,
 		BackgroundColour: options.NewRGB(9, 12, 19),

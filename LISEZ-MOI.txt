@@ -1,4 +1,4 @@
-VELOX 1.4.1   |   Windows 10 et 11, 64 bits (x64)
+VELOX 1.5.0   |   Windows 10 et 11, 64 bits (x64)
 
 Démarrage
 
@@ -10,13 +10,30 @@ Démarrage
 3. Ctrl + 1 à 4 ouvre les quatre vues. Ctrl + virgule ouvre les paramètres.
    Relancer le fichier ramène la fenêtre existante au premier plan.
 
-Depuis la version 1.4.0, arrêtez la session en cours, quittez Velox et
+Depuis les versions 1.4.x, arrêtez la session en cours, quittez Velox et
 remplacez Velox.exe par la nouvelle version.
 
 Depuis la version 1.3, arrêtez le boost, fermez les anciens onglets et
 attendez environ trois minutes que l’ancien service local se termine.
 Le nouvel espace de stockage est indépendant. Pour conserver une copie
 des résultats précédents, utilisez Historique puis Exporter dans la 1.3.
+
+Mises à jour et signature
+
+Cliquez sur les deux flèches en haut à droite ou sur Version et mises à jour
+dans les paramètres. Velox recherche les versions stables une fois par jour
+au repos. Vous pouvez désactiver cette option ou cliquer sur Vérifier.
+GitHub reçoit votre adresse IP. Les mesures et listes de programmes restent
+sur votre PC pendant la recherche.
+
+Pour installer, terminez le test et la session en cours. Cliquez sur Mettre
+à jour puis Installer et quitter. Velox contrôle la provenance signée par
+GitHub et l’empreinte SHA-256. Si la vérification échoue, l’installation
+est bloquée. Rouvrez ensuite votre fichier .exe au même emplacement.
+Vos préférences et votre historique sont conservés.
+
+Le fichier précédent reçoit un suffixe de version suivi de .bak.
+Si le dossier est protégé, utilisez un dossier personnel sur un disque NTFS.
 
 Nouveautés du tableau de bord
 
@@ -162,12 +179,13 @@ Velox efface ces données, y compris le fond personnalisé.
 
 Informations techniques
 
-Application portable non signée. Windows peut afficher un avertissement
+Velox ne possède pas de certificat Authenticode. Malgré la signature
+de provenance GitHub, Windows peut afficher un avertissement
 d’éditeur inconnu. Les sources et instructions de compilation figurent
 sur https://github.com/axl01mng/Velox. Le code Windows utilise Go, Wails
 et WebView2. Les licences des composants sont incluses sous assets.
 
-Pour recompiler, installez Go 1.26 ou plus récent et Node.js 22 ou plus
+Pour recompiler, installez Go 1.27.3 ou plus récent et Node.js 22 ou plus
 récent. Dans le dossier des sources, exécutez les commandes suivantes.
 
 npm ci
