@@ -6,6 +6,10 @@
 
 Velox est un tableau de bord réseau portable pour Windows 10 et 11 x64. Il mesure la latence au repos et pendant les transferts, puis permet de tester l’effet d’une priorité réseau sur une application ouverte.
 
+**[Télécharger Velox.exe pour Windows 10 et 11 x64](https://github.com/axl01mng/Velox/releases/download/v1.3.0/Velox.exe)** · [Empreinte SHA-256](https://github.com/axl01mng/Velox/releases/download/v1.3.0/SHA256.txt) · [Notes de version](https://github.com/axl01mng/Velox/releases/tag/v1.3.0)
+
+L’application est portable. Lancez directement le fichier téléchargé, sans installation. L’exécutable est non signé, Windows peut donc afficher un avertissement d’éditeur inconnu.
+
 ## Utilisation
 
 1. Lancez `Velox.exe` depuis un dossier personnel. Le tableau de bord s’ouvre dans le navigateur.
