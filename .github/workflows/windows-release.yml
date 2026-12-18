@@ -1,0 +1,92 @@
+name: Exécutable Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: SHA complet du commit à compiler
+        type: string
+        required: true
+      draft_id:
+        description: Identifiant numérique du brouillon de release
+        type: string
+        required: true
+      sha256:
+        description: Empreinte SHA-256 de la compilation locale de référence
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compiler et tester
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Vérifier les paramètres
+        env:
+          COMMIT: ${{ inputs.commit }}
+          SHA256: ${{ inputs.sha256 }}
+          DRAFT_ID: ${{ inputs.draft_id }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$DRAFT_ID" =~ ^[0-9]+$ ]]
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Compiler Velox pour Windows x64
+        env:
+          SHA256: ${{ inputs.sha256 }}
+        run: |
+          npm ci --no-fund --no-audit
+          npm test
+          GOOS=windows GOARCH=amd64 go vet -buildvcs=false ./...
+          npm run windows
+          cd dist
+          printf '%s  Velox.exe\n' "$SHA256" > SHA256.txt
+          sha256sum --check SHA256.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: velox-windows
+          path: dist/Velox.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  attach:
+    name: Joindre les fichiers au brouillon
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: velox-windows
+      - name: Vérifier le binaire et le brouillon avant le transfert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRAFT_ID: ${{ inputs.draft_id }}
+          COMMIT: ${{ inputs.commit }}
+          SHA256: ${{ inputs.sha256 }}
+        run: |
+          printf '%s  Velox.exe\n' "$SHA256" > SHA256.txt
+          sha256sum --check SHA256.txt
+          release=$(gh api "repos/$GH_REPO/releases/$DRAFT_ID")
+          tag=$(jq -er --arg commit "$COMMIT" 'select(.draft and .target_commitish == $commit) | .tag_name' <<< "$release")
+          [[ "$tag" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          gh release upload "$tag" Velox.exe SHA256.txt
