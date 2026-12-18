@@ -2,21 +2,25 @@
   <img src="assets/mark.svg" width="82" height="82" alt="">
 </p>
 
-# Velox 1.3
+# Velox 1.4
 
-Velox est un tableau de bord réseau portable pour Windows 10 et 11 x64. Il mesure la latence au repos et pendant les transferts, puis permet de tester l’effet d’une priorité réseau sur une application ouverte.
+Velox est une application de bureau portable pour Windows 10 et 11 x64. Elle mesure la latence au repos et pendant les transferts, puis permet de tester l’effet d’une priorité réseau sur une application ouverte.
 
-**[Télécharger Velox.exe pour Windows 10 et 11 x64](https://github.com/axl01mng/Velox/releases/download/v1.3.0/Velox.exe)** · [Empreinte SHA-256](https://github.com/axl01mng/Velox/releases/download/v1.3.0/SHA256.txt) · [Notes de version](https://github.com/axl01mng/Velox/releases/tag/v1.3.0)
+**[Télécharger Velox.exe pour Windows 10 et 11 x64](https://github.com/axl01mng/Velox/releases/latest/download/Velox.exe)** · [Empreinte SHA-256](https://github.com/axl01mng/Velox/releases/latest/download/SHA256.txt) · [Notes de version](https://github.com/axl01mng/Velox/releases/latest)
 
-L’application est portable. Lancez directement le fichier téléchargé, sans installation. L’exécutable est non signé, Windows peut donc afficher un avertissement d’éditeur inconnu.
+Velox s’ouvre dans sa propre fenêtre, avec une icône dans la barre des tâches. L’application utilise le composant [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), généralement déjà présent sur Windows. Si nécessaire, Velox propose son installation. L’exécutable est non signé, Windows peut donc afficher un avertissement d’éditeur inconnu.
 
 ## Utilisation
 
-1. Lancez `Velox.exe` depuis un dossier personnel. Le tableau de bord s’ouvre dans le navigateur.
+1. Lancez `Velox.exe` depuis un dossier personnel. Un deuxième lancement ramène la fenêtre existante au premier plan.
 2. Choisissez **Lancer un test**. Le bilan compare le ping au repos, en réception et en envoi.
 3. Dans **Focus**, sélectionnez une application ouverte. Choisissez une durée et vérifiez les programmes dont vous souhaitez limiter les envois.
 4. Cliquez sur **Activer le Focus** puis validez la demande de Windows. Pour arrêter la session, cliquez sur **Arrêter le Focus** ou quittez complètement l’application ciblée.
 5. Pour vérifier le résultat, comparez deux tests complets dans les mêmes conditions, avec et sans priorité. Pour un jeu, contrôlez également son propre indicateur de latence sur le même serveur.
+
+**Réduire la fenêtre** laisse le Focus actif. **Fermer la fenêtre** demande confirmation si une priorité est active, puis arrête la session. Les touches Ctrl + 1 à 4 ouvrent les différentes vues. Ctrl + virgule ouvre les paramètres.
+
+Pour passer de la version 1.3 à la version 1.4, arrêtez le boost, fermez les anciens onglets et attendez environ trois minutes. Le profil de l’application est séparé de celui du navigateur. Vous pouvez exporter vos anciens résultats en CSV depuis la version 1.3 avant de la quitter.
 
 Le profil **Ping minimal** peut diminuer les pics de latence quand des envois concurrents saturent la ligne. Le gain dépend du trafic et de la prise en charge des règles de qualité de service par le réseau. Velox ne garantit aucune baisse de ping.
 
@@ -24,7 +28,7 @@ Le [guide Windows](LISEZ-MOI.txt) détaille les profils, les limites, le mode de
 
 ## Compiler depuis les sources
 
-Installez [Go](https://go.dev/dl/) 1.23 ou ultérieur et [Node.js](https://nodejs.org/) 22 ou ultérieur avec npm. Dans le dossier du dépôt, exécutez les commandes suivantes.
+Installez [Go](https://go.dev/dl/) 1.26 ou ultérieur et [Node.js](https://nodejs.org/) 22 ou ultérieur avec npm. Dans le dossier du dépôt, exécutez les commandes suivantes.
 
 ```sh
 npm ci
@@ -40,9 +44,9 @@ Le fichier `dist/Velox.exe` contient l’interface et ses ressources. Vous pouve
 
 ## Fonctionnement et confidentialité
 
-L’application Windows sert le panneau sur l’interface locale du PC. Elle demande une élévation de privilèges pour appliquer les règles temporaires de Windows PowerShell et NetQos. Après un arrêt brutal, redémarrez Windows si une règle reste active.
+La fenêtre Windows charge les ressources intégrées au fichier exécutable. Wails assure la communication entre l’interface et le code Go sans ouvrir de serveur web local. Velox demande une élévation de privilèges pour appliquer les règles temporaires de Windows PowerShell et NetQos. Après un arrêt brutal, redémarrez Windows si une règle reste active.
 
-Les mesures utilisent Cloudflare. Windows tente un ping ICMP vers `1.1.1.1` et peut utiliser une requête HTTP vers `speed.cloudflare.com` si nécessaire. Cloudflare reçoit l’adresse IP du client. Le test complet utilise jusqu’à 20 Mo de données utiles. L’historique reste dans le navigateur. Les noms des applications ouvertes sont traités sur le PC.
+Les mesures utilisent Cloudflare. Windows tente un ping ICMP vers `1.1.1.1` et peut utiliser une requête HTTP vers `speed.cloudflare.com` si nécessaire. Cloudflare reçoit l’adresse IP du client. Le test complet utilise jusqu’à 20 Mo de données utiles. L’historique et les réglages restent dans le profil WebView2 de Velox sous `%LOCALAPPDATA%\Velox\WebView2`. Les noms des applications ouvertes sont traités sur le PC.
 
 ## Repères dans le dépôt
 
@@ -51,7 +55,8 @@ Les mesures utilisent Cloudflare. Windows tente un ping ICMP vers `1.1.1.1` et p
 | `web/` | Interface, animations, graphique et mesures HTTP |
 | `assets/` | Visuels, catalogue, polices et licences des composants |
 | `main_windows.go`, `ping_windows.go` | Lancement, détection des applications et ping ICMP |
-| `policy.go`, `session.go`, `common.go` | Validation, règles réseau, sessions et service local |
+| `desktop.go`, `desktop_windows.go` | Fenêtre Windows, dialogue de sauvegarde et commandes Wails |
+| `policy.go`, `session.go`, `common.go` | Validation, règles réseau et sessions |
 | `preview.go` | Aperçu hors Windows sans accès aux processus locaux |
 | `tests/`, `*_test.go` | Tests automatisés |
 

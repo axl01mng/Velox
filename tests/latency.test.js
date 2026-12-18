@@ -44,3 +44,20 @@ test('Une requête ICMP trop rapprochée est réessayée une seule fois',async t
   assert.equal(service.mode,'http');
   assert.equal(service.fallback,true);
 });
+
+test('Le bureau utilise le pont Windows directement, sans service HTTP local',async t=>{
+  let count=0;
+  t.mock.method(globalThis,'fetch',async()=>assert.fail('Appel HTTP inattendu'));
+  const desktop={Ping:async()=>++count===1?{code:429}:{code:200,ms:17}};
+  const service=makePing('',desktop);
+  const c=new AbortController();
+  await service.choose(c.signal);
+  assert.equal(service.mode,'icmp');
+  assert.equal(await service.measure(c.signal),17);
+  desktop.Ping=async()=>({code:504});
+  await service.choose(c.signal,true);
+  assert.equal(service.mode,'http');
+  assert.equal(service.fallback,true);
+  c.abort();
+  await assert.rejects(service.choose(c.signal,true),{name:'AbortError'});
+});

@@ -1,0 +1,38 @@
+# Run the actual release binary in an isolated directory. Do not start QoS.
+$ErrorActionPreference = 'Stop'
+$root = Join-Path ([System.IO.Path]::GetTempPath()) ("Velox-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $root | Out-Null
+$exe = Join-Path $root "Velox.exe"
+Copy-Item -LiteralPath ".\dist\Velox.exe" -Destination $exe
+if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne $env:SHA256) {
+    throw 'Unexpected binary'
+}
+function Test-VeloxWindow([string]$Expected) {
+    $app = Start-Process -FilePath $exe -WorkingDirectory $root -PassThru
+    try {
+        $limit = (Get-Date).AddSeconds(65)
+        while ((Get-Date) -lt $limit) {
+            $app.Refresh()
+            if ($app.HasExited) { throw "Early exit ($($app.ExitCode))" }
+            if ($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -like "Velox*$Expected") { break }
+            Start-Sleep -Milliseconds 400
+        }
+        if ($app.MainWindowTitle -notlike "Velox*$Expected") {
+            throw "Desktop interface did not respond. Window title was '$($app.MainWindowTitle)'"
+        }
+        Write-Output "Ready: $($app.MainWindowTitle)"
+        $listeners = @(Get-NetTCPConnection -State Listen | Where-Object OwningProcess -EQ $app.Id)
+        if ($listeners.Count) { throw 'Unexpected TCP server in Velox' }
+        $second = Start-Process -FilePath $exe -WorkingDirectory $root -PassThru
+        if (-not $second.WaitForExit(12000)) { throw 'Second instance did not exit' }
+        if ($second.ExitCode -ne 0 -or $app.HasExited) { throw 'Single instance check failed' }
+        if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(15000)) { throw 'Window did not close' }
+        if ($app.ExitCode -ne 0) { throw "Exit code $($app.ExitCode)" }
+        Write-Output 'Single instance, no web listener and clean shutdown confirmed.'
+    } finally {
+        if (-not $app.HasExited) { $app.Kill() }
+    }
+}
+Test-VeloxWindow 'Tableau de bord'
+Set-Content -LiteralPath (Join-Path $root 'focus.json') -Value '{"preset":0,"minutes":30,"limit":true}' -Encoding ascii
+Test-VeloxWindow 'Mode Focus'

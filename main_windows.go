@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -62,7 +61,7 @@ func instance() syscall.Handle {
 		return 0
 	}
 	if err == syscall.ERROR_ALREADY_EXISTS {
-		kernel.NewProc("SetEvent").Call(h)
+		activateWindow()
 		syscall.CloseHandle(syscall.Handle(h))
 		return 0
 	}
@@ -147,17 +146,7 @@ func main() {
 	if err != nil {
 		return
 	}
-	l, err := net.Listen("tcp4", "127.0.0.1:53274")
-	if err != nil {
-		// Never send the browser to an unverified process on this port.
-		l, err = net.Listen("tcp4", "127.0.0.1:0")
-	}
-	if err != nil {
-		warn("Impossible d’ouvrir le panneau sur cet ordinateur.")
-		return
-	}
-	defer l.Close()
-	s := &session{scan: scanKnown, list: listApps, probe: echoPing, lastSeen: time.Now(), launch: func(port int, nonce string) bool {
+	s := &session{scan: scanKnown, list: listApps, probe: echoPing, launch: func(port int, nonce string) bool {
 		return open("runas", file, fmt.Sprintf("--session %d %s", port, nonce))
 	}}
 	if b, err := os.ReadFile(filepath.Join(filepath.Dir(file), "profil.json")); err == nil && len(b) < 1024 {
@@ -166,48 +155,13 @@ func main() {
 			s.state.Config = config
 		}
 	}
-	host := l.Addr().String()
-	landing := "http://" + host + "/"
 	if raw, err := os.ReadFile(filepath.Join(filepath.Dir(file), "focus.json")); err == nil && len(raw) < 1024 {
 		var plan focusPlan
 		if json.Unmarshal(raw, &plan) == nil && plan.valid() {
 			s.focusPlan = &plan
-			landing += "#focus"
 		}
 	}
-	h := handler(random(), s)
-	srv := http.Server{ReadHeaderTimeout: 6 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 16384, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != host {
-			http.Error(w, "Hôte refusé", 403)
-			return
-		}
-		h.ServeHTTP(w, r)
-	})}
-	go func() {
-		for range time.Tick(10 * time.Second) {
-			s.Lock()
-			quit := !s.state.Active && time.Since(s.lastSeen) > 3*time.Minute
-			s.Unlock()
-			if quit {
-				srv.Close()
-				return
-			}
-		}
-	}()
-	go func() {
-		for {
-			s.Lock()
-			s.lastSeen = time.Now()
-			s.Unlock()
-			if !open("open", landing, "") {
-				warn("Ouvrez cette adresse dans votre navigateur sur ce PC : http://" + host + "/")
-			}
-			r, e := syscall.WaitForSingleObject(event, syscall.INFINITE)
-			if e != nil || r != syscall.WAIT_OBJECT_0 {
-				return
-			}
-		}
-	}()
-	srv.Serve(l)
-	s.stop()
+	if err := runDesktop(s); err != nil {
+		warn("Velox ne peut pas ouvrir sa fenêtre. Vérifiez que Microsoft Edge WebView2 est installé et à jour.\n\n" + err.Error())
+	}
 }

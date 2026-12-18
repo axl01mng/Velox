@@ -208,3 +208,36 @@ html[data-motion=reduced] .orbit{opacity:.43}
   .titlebar .lastTest:not(:disabled){width:44px}
 }
 .partialNote{margin:0 0 15px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:520;color:#ffcb88}
+/* Dans la fenêtre Windows, la barre de titre appartient au système. */
+.desktop{user-select:none;scrollbar-color:#39465f var(--bg);scrollbar-width:thin}
+.desktop :is(input,textarea,.metricVal b,td,.report,.summary,.explain,p){user-select:text}
+.desktop .topbar{position:sticky;top:0;z-index:5}
+.desktop .topbar::after{content:'';position:absolute;inset:auto 0 -12px;height:12px;background:linear-gradient(#05070c33,transparent);pointer-events:none}
+@media(min-width:821px) and (max-height:900px){
+  .desktop{--gap:16px;--pad:20px}
+  .desktop .head{height:65px}
+  .desktop .titlebar{margin:21px 0 16px}
+  .desktop .hero{min-height:203px;padding-block:21px}
+  .desktop .metric{gap:12px;padding-block:17px}
+  .desktop :is(.profileCard,.chartCard){padding-block:16px;gap:12px}
+  .desktop .profile{height:50px}
+  .desktop .detailLink,.desktop .latencyStats{padding-top:10px}
+  .desktop footer{padding-block:6px}
+}
+@media(min-width:821px) and (max-height:770px){
+  .desktop{--gap:12px;--pad:16px}
+  .desktop .head{height:56px}
+  .desktop .titlebar{margin:12px 0}
+  .desktop h1{font-size:25px}
+  .desktop .hero{min-height:173px;padding:17px 24px}
+  .desktop .heroHeading h2{font-size:26px}
+  .desktop .heroText p{font-size:13px;margin-top:5px}
+  .desktop .hero .actions{margin-top:14px}
+  .desktop .metric{gap:9px;padding-block:12px}
+  .desktop .metricVal b{font-size:25px}
+  .desktop .metricTitle .symbol{width:30px;height:30px}
+  .desktop .spark{height:32px}
+  .desktop .profile{height:44px}
+  .desktop :is(.profileCard,.chartCard){padding-block:13px;gap:9px}
+  .desktop .plot{min-height:125px}
+}

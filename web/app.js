@@ -11,8 +11,11 @@ const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll
 const icon=name=>'<svg class="'+name.toLowerCase()+'" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+icons[name].map(([tag,attr])=>'<'+tag+' '+Object.entries(attr).map(([k,v])=>k+'="'+v+'"').join(' ')+'/>').join('')+'</svg>';
 $$('[data-i]').forEach(el=>el.outerHTML=icon(el.dataset.i));
 const key=$('meta[name=app-key]').content;
-const native=key.length===64;
-const probe=makePing(key);
+const desktop=window.go?.main?.Desktop;
+const native=!!desktop||key.length===64;
+const probe=makePing(key,desktop);
+let connectedToDesktop=false;
+if(desktop)document.documentElement.classList.add('desktop');
 const sourceName=m=>m==='icmp'?'ICMP':m==='http'?'HTTP':'Auto';
 const sourceTarget=m=>m==='icmp'?'1.1.1.1':'speed.cloudflare.com';
 let sourceInChart=probe.mode;
@@ -245,10 +248,20 @@ function renderHistory(){
   const cell=(n,unit)=>'<td>'+fmt(n)+' <span>'+(n!=null?unit:'')+'</span></td>';
   $('#records').innerHTML=history.length?'<table><thead><tr><th>Date et heure</th><th>Téléchargement</th><th>Envoi</th><th>Au repos</th><th>En réception</th><th>En envoi</th><th>Gigue</th><th>Boost</th></tr></thead><tbody>'+history.map(h=>'<tr><td>'+new Date(h.t).toLocaleDateString('fr-FR')+' · '+time(h.t)+'<br><span>'+(h.quick?'Rapide':'Complet')+' · '+sourceName(h.source||'http')+(isPartial(h)?' · Partiel':'')+'</span></td>'+cell(h.down,'Mbit/s')+cell(h.up,'Mbit/s')+cell(h.ping,'ms')+cell(h.loadedDown,'ms')+cell(h.loadedUp,'ms')+cell(h.jitter,'ms')+'<td class="'+(h.active?'boosted':'')+'">'+(h.mixed?'Modifié pendant le test':h.active?h.focus?'Mode Focus':((Number.isInteger(h.game)&&h.game>0&&games[h.game]?.[0])||profiles[h.profile].name):'Inactif')+'</td></tr>').join('')+'</tbody></table>':emptyHistory();
 }
-function exportCSV(){
+async function exportCSV(){
   const lines=history.map(h=>[new Date(h.t).toISOString(),h.quick?'Rapide':'Complet',sourceName(h.source||'http'),...[h.down,h.up,h.ping,h.loadedDown,h.loadedUp,h.jitter].map(v=>v==null?'':v.toFixed(2).replace('.',',')),h.mixed?'Modifié pendant le test':h.active?h.focus?'Mode Focus':((Number.isInteger(h.game)&&h.game>0&&games[h.game]?.[0])||profiles[h.profile].name):'Inactif'].join(';'));
+  const csv='\ufeffDate UTC;Test;Méthode;Téléchargement (Mbit/s);Envoi (Mbit/s);Ping au repos (ms);Ping en réception (ms);Ping en envoi (ms);Gigue (ms);Boost\r\n'+lines.join('\r\n');
+  if(desktop){
+    const button=$('#export');
+    button.disabled=true;
+    try{
+      if(await desktop.SaveCSV(csv))notify('Historique enregistré.',3400,'ok');
+    }catch{notify('Export impossible. Choisissez un fichier .csv dans un dossier accessible.',5200)}
+    finally{button.disabled=!history.length}
+    return;
+  }
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob(['\ufeffDate UTC;Test;Méthode;Téléchargement (Mbit/s);Envoi (Mbit/s);Ping au repos (ms);Ping en réception (ms);Ping en envoi (ms);Gigue (ms);Boost\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   a.download='Velox-tests.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 async function test(quick=false){
@@ -399,7 +412,7 @@ function showConfig(){
   $('#profileDetail').innerHTML='<span>'+(!isReady()?'Sélectionner les applications':detail)+'</span>'+icon('SlidersHorizontal');
   $$('.profile').forEach((el,i)=>{el.setAttribute('aria-pressed',config.profile===i);el.disabled=blocked});
   $$('#appList input').forEach((el,i)=>{el.checked=config.apps.includes(i);el.disabled=blocked});
-  $('#saveInfo').textContent=blocked?'Les réglages seront disponibles après l’arrêt du boost.':storage?'Réglages enregistrés sur cet appareil.':'Réglages conservés jusqu’à la fermeture de cette page.';
+  $('#saveInfo').textContent=blocked?'Les réglages seront disponibles après l’arrêt du boost.':storage?'Réglages enregistrés sur cet appareil.':'Réglages conservés jusqu’à la fermeture de la fenêtre.';
   $$('.boostBtn').forEach(b=>{
     b.innerHTML=changing?icon('RefreshCw')+'Veuillez patienter…':active?icon('Square')+'Arrêter le boost':icon('Zap')+'Activer le boost';b.disabled=changing;
   });
@@ -458,7 +471,7 @@ $('#customArt').onchange=async e=>{
     try{
       const img=document.createElement('img');img.src=reader.result;await img.decode();
       localStorage.setItem('velox.art',JSON.stringify(reader.result));
-      applyArt(reader.result);notify('Image enregistrée dans ce navigateur.');
+      applyArt(reader.result);notify('Image enregistrée sur cet appareil.');
     }catch{notify('Impossible de charger cette image. Essayez un fichier plus léger.')}
   };
   reader.readAsDataURL(file);
@@ -468,9 +481,9 @@ function settings(){
   modal('Paramètres',
     row('auto','Test rapide au démarrage','Jusqu’à 2,5 Mo de données par ouverture.')+
     row('live','Latence en direct','Mesures légères lorsque le tableau de bord est visible.')+
-    row('history','Enregistrer les résultats','Les 100 derniers tests restent dans ce navigateur.')+
+    row('history','Enregistrer les résultats','Les 100 derniers tests restent sur cet appareil.')+
     row('reduce','Réduire les animations','Le réglage de réduction des mouvements du système est toujours respecté.')+
-    '<div class="localImage">'+btn('upload','Changer le fond','Image')+'<button class="link" data-action="resetArt">Fond d’origine</button></div><p class="sm">Image locale à ce navigateur · PNG, JPG ou WebP (3 Mo max.).</p>'+
+    '<div class="localImage">'+btn('upload','Changer le fond','Image')+'<button class="link" data-action="resetArt">Fond d’origine</button></div><p class="sm">Image stockée localement · PNG, JPG ou WebP (3 Mo max.).</p>'+
     '<p class="sm">Les tests contactent Cloudflare (speed.cloudflare.com et, sur Windows, 1.1.1.1), qui reçoit votre adresse IP. Le test complet utilise jusqu’à 20 Mo. Les mesures HTTP restent indicatives.</p>'+
     '<button class="link" data-action="windows">'+icon('Monitor')+(native?'À propos de Velox':'Télécharger la version Windows')+'</button>',
     btn('save','Enregistrer','CircleCheck','primary'));
@@ -497,7 +510,7 @@ function quickGame(){
 function windowsInfo(){
   if(!native&&!isReady()){dialog.close();location.hash='optimisation';notify('Sélectionnez une application à inclure dans votre profil.');return}
   if(native){
-    modal('Velox pour Windows','<p>Version portable 1.3 · Windows 10 et 11 x64. Le tableau de bord fonctionne sur votre PC. Seuls les tests de connexion utilisent Cloudflare.</p><p>Le boost applique des règles temporaires de qualité de service (QoS). Le gain dépend du trafic des applications choisies et de la prise en charge par Windows.</p><p>Pour quitter, arrêtez le boost puis fermez cet onglet. Le service local s’arrête automatiquement après quelques minutes d’inactivité.</p>',btn('close','Compris','','primary'));
+    modal('Velox pour Windows','<p>Version 1.4 · Windows 10 et 11 x64. Velox fonctionne dans sa propre fenêtre et conserve les données sur ce PC. Les mesures réseau utilisent Cloudflare.</p><p>Le boost applique des règles temporaires de qualité de service (QoS). Le gain dépend du trafic des applications choisies et de la prise en charge par Windows.</p><p>Réduisez la fenêtre pour garder la priorité active. Quitter Velox arrête la session réseau.</p><p class="sm">Raccourcis · Ctrl + 1 à 4 pour changer de vue, Ctrl + virgule pour les paramètres.</p>',btn('close','Compris','','primary'));
     return;
   }
   modal('Boost pour Windows','<p>Le navigateur peut tester la connexion. Pour appliquer les règles de priorité et d’envoi sur ce PC, utilisez Velox pour Windows 10 ou 11 (64 bits).</p>'+chooseGame()+recap()+
@@ -528,6 +541,16 @@ const failures={
   session:'Le panneau local ne répond plus. Relancez Velox.exe. Si une limite persiste, redémarrez Windows.'
 };
 async function api(action){
+  if(desktop){
+    switch(action){
+      case 'start':return desktop.Start(confirmed);
+      case 'stop':return desktop.Stop();
+      case 'status':return desktop.Status();
+      case 'apps':return desktop.Apps();
+      case 'detect':return desktop.Detect();
+      default:throw Error('session');
+    }
+  }
   const res=await fetch('/api/'+action,{method:'POST',headers:{'X-Velox':key,'Content-Type':'application/json'},body:JSON.stringify(action==='start'?confirmed:{}),cache:'no-store'});
   if(!res.ok)throw Error('session');
   return res.json();
@@ -539,6 +562,11 @@ async function status(initial=false){
   if(!native||changing)return;
   try{
     const s=await api('status');if(changing||version!==stateVersion)return;
+    if(desktop&&initial){
+      connectedToDesktop=true;
+      if(s.openFocus){window.history.replaceState(null,'','#focus');route()}
+      else window.runtime.WindowSetTitle(document.title);
+    }
     const was=active,wasFocus=!!focusActive;active=s.active;until=s.until||0;focusActive=active&&s.config?.focus?s.config:null;
     const firstImport=initial&&!active&&valid(s.config)&&read('imported',null)!==JSON.stringify(s.config);
     if(valid(s.config)&&(active||firstImport||initial&&!read('options',null))){
@@ -581,6 +609,7 @@ function route(){
   if(page==='focus')focusMode.refresh();
   transitionTo(page);
   document.title='Velox • '+$('#'+page+' h1').textContent;
+  if(connectedToDesktop)window.runtime.WindowSetTitle(document.title);
   window.scrollTo(0,0);if(dialog.open)dialog.close();pauseMonitor();chart();schedule(0);
 }
 const actions={
@@ -598,10 +627,21 @@ const actions={
   pause:()=>setLive(!prefs.live),
   save:()=>{prefs.reduce=$('#pref-reduce').checked;reduceMotion(prefs.reduce);prefs.auto=$('#pref-auto').checked;prefs.history=$('#pref-history').checked;setLive($('#pref-live').checked);renderHistory();dialog.close();notify(storage?'Paramètres enregistrés.':'Stockage local indisponible.',3300,storage?'ok':'info')},
   export:exportCSV,
-  clear:()=>modal('Effacer l’historique ?','<p>Les résultats enregistrés dans ce navigateur seront supprimés définitivement.</p>',btn('close','Annuler')+btn('erase','Effacer','Trash2','danger')),
+  clear:()=>modal('Effacer l’historique ?','<p>Les résultats enregistrés sur cet appareil seront supprimés définitivement.</p>',btn('close','Annuler')+btn('erase','Effacer','Trash2','danger')),
   erase:()=>{history=[];save('history',history);renderHistory();dialog.close();notify('Historique effacé.')}
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(el)actions[el.dataset.action]?.(el)});
+if(desktop){
+  const tabs=$$('nav a');
+  tabs.forEach((tab,i)=>{tab.title=tab.textContent+' (Ctrl + '+(i+1)+')'});
+  $('[data-action=settings]').title='Paramètres (Ctrl + ,)';
+  window.addEventListener('keydown',e=>{
+    if(!e.ctrlKey||e.altKey||e.shiftKey||e.metaKey||dialog.open)return;
+    const match=/^Digit([1-4])$/.exec(e.code);
+    if(match){e.preventDefault();tabs[+match[1]-1].click()}
+    else if(e.key===','){e.preventDefault();settings()}
+  });
+}
 window.onhashchange=route;
 window.addEventListener('offline',()=>{controller?.abort();pauseMonitor();failed=false;clearPing();probe.reset();connection()});
 window.addEventListener('online',()=>{probe.reset();liveFailures=0;connection();schedule(0)});
@@ -614,7 +654,7 @@ function begin(){
 }
 document.addEventListener('visibilitychange',()=>{pauseMonitor();if(document.hidden)controller?.abort();begin();if(native&&!document.hidden)status()});
 if(native){
-  $('#download').innerHTML=icon('Monitor')+'Velox pour Windows';
+  $('#download').innerHTML=icon('Monitor')+'Velox 1.4 · Windows';
   status(true).then(begin);
   async function check(){await status();setTimeout(check,active?2000:7000)}
   setTimeout(check,3000);setInterval(updateClock,1000);

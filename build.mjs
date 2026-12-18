@@ -17,7 +17,7 @@ await build({
 if (process.argv.includes('--windows')) {
   mkdirSync('dist', {recursive:true});
   execFileSync('go', [
-    'build','-buildvcs=false','-trimpath','-ldflags=-s -w -H=windowsgui',
+    'build','-tags=desktop,production','-buildvcs=false','-trimpath','-ldflags=-s -w -H=windowsgui',
     '-o','dist/Velox.exe','.'
   ], {stdio:'inherit',env:{...process.env, GOOS:'windows', GOARCH:'amd64', CGO_ENABLED:'0'}});
   console.log('Velox pour Windows x64 est prêt dans dist/Velox.exe.');

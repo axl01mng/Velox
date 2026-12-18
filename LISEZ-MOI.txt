@@ -1,9 +1,19 @@
-VELOX 1.3   |   Windows 10 et 11, 64 bits (x64)
+VELOX 1.4   |   Windows 10 et 11, 64 bits (x64)
 
-Mise à jour
+Démarrage
 
-Si Velox est déjà actif, arrêtez le boost, fermez ses onglets et attendez la
-fin du service local (environ trois minutes) avant de lancer cette version.
+1. Lancez Velox.exe depuis un dossier personnel. La fenêtre de Velox
+   apparaît dans la barre des tâches. Aucune page web à ouvrir.
+2. Velox utilise Microsoft Edge WebView2, généralement présent sur Windows.
+   Si le composant manque, Velox propose de le télécharger depuis Microsoft.
+   Ne désactivez aucune protection Windows.
+3. Ctrl + 1 à 4 ouvre les quatre vues. Ctrl + virgule ouvre les paramètres.
+   Relancer le fichier ramène la fenêtre existante au premier plan.
+
+Depuis la version 1.3, arrêtez le boost, fermez les anciens onglets et
+attendez environ trois minutes que l’ancien service local se termine.
+Le nouvel espace de stockage est indépendant. Pour conserver une copie
+des résultats précédents, utilisez Historique puis Exporter dans la 1.3.
 
 Nouveautés du tableau de bord
 
@@ -18,11 +28,11 @@ Nouveautés du tableau de bord
   Entrée sélectionne un résultat unique. Les flèches parcourent la liste.
 • Ouvrez Paramètres, cochez Réduire les animations puis Enregistrer.
   La réduction des mouvements demandée par Windows est toujours respectée
-  si le navigateur la signale. Les indications de progression restent lisibles.
+  si WebView2 la signale. Les indications de progression restent lisibles.
 
 Mode Focus
 
-1. Extrayez le ZIP et lancez Velox.exe. Ouvrez le programme à privilégier.
+1. Lancez Velox.exe. Ouvrez le programme à privilégier.
 2. Choisissez Focus. Recherchez le nom de l’exécutable et sélectionnez-le.
    Actualiser relit la liste si vous venez de lancer le programme. Seuls
    des noms de processus compatibles de la session Windows sont proposés.
@@ -48,14 +58,13 @@ Le choix de Focus ne fait jamais l’objet d’une activation automatique.
 
 Prise en main du boost classique
 
-1. Extrayez tout le ZIP dans un dossier personnel. Ouvrez Velox.exe.
-   Le panneau s’ouvre dans votre navigateur sur une adresse locale.
+1. Ouvrez Velox.exe. La fenêtre du tableau de bord s’affiche.
    Il ne faut pas lancer le programme en administrateur au démarrage.
 2. Ouvrez Optimisation puis Ping minimal. Sélectionnez votre jeu et les
    applications à limiter. Détecter présélectionne les logiciels ouverts
    reconnus, y compris un jeu si possible. Vérifiez la liste avant activation.
-   Un programme ouvert peut être inactif. Les choix sont conservés dans le
-   navigateur. Un nouveau profil.json est importé au premier démarrage.
+   Un programme ouvert peut être inactif. Les choix sont conservés par
+   Velox. Un nouveau profil.json est importé au premier démarrage.
 3. Lancez un test complet sans boost. Pour mesurer les effets d’une sauvegarde,
    laissez-la tourner pendant les essais, avec et sans boost.
 4. Cliquez sur Activer le boost. Vérifiez le récapitulatif et confirmez.
@@ -119,9 +128,9 @@ la box ou la mise en pause de gros téléchargements.
 
 Arrêt et confidentialité
 
-Fermer l’onglet laisse un boost en cours jusqu’à la fin du minuteur. Pour
-le couper plus tôt, ouvrez Velox.exe et choisissez Arrêter le boost. Sans
-boost ni panneau ouvert, le service local quitte après environ trois minutes.
+Réduire la fenêtre conserve la session. Si une priorité est active,
+la fermeture demande confirmation. Accepter arrête la session et déclenche
+le retrait des règles. Refuser laisse la fenêtre et la session ouvertes.
 Les règles temporaires Velox utilisent ActiveStore. Si une interruption
 brutale empêche leur retrait, redémarrez Windows. Il n’y a aucun lancement
 automatique au démarrage du PC. Pour désinstaller, arrêtez le boost, effacez
@@ -130,7 +139,7 @@ l’arrêt du programme.
 
 Détecter vérifie localement les noms des programmes en cours. Seuls les
 éléments reconnus sont indiqués au panneau local. Le bouton Changer le fond
-mémorise votre image dans ce navigateur uniquement.
+mémorise votre image dans les données locales de Velox.
 
 Le test de débit et le suivi de latence utilisent Cloudflare (1.1.1.1 et speed.cloudflare.com),
 qui reçoit notamment l’adresse IP. Les transferts utilisent des données de
@@ -139,21 +148,22 @@ le test rapide automatique et 20 Mo pour un test complet, plus les en-têtes
 réseau. Les débits sont des estimations HTTP. Elles incluent la latence du
 serveur et peuvent sous-estimer les lignes rapides. Les paramètres permettent
 de désactiver le test automatique, le suivi et les nouveaux enregistrements.
-L’historique reste dans votre navigateur local, séparé du panneau web.
+Les préférences et l’historique restent sur le PC dans le profil
+%LOCALAPPDATA%\Velox\WebView2. Supprimer ce dossier après avoir quitté
+Velox efface ces données, y compris le fond personnalisé.
 
 Informations techniques
 
 Application portable non signée. Windows peut afficher un avertissement
-d’éditeur inconnu. Ne désactivez aucune protection système. Les sources
-et les licences des composants sont incluses. Le code Windows utilise
-uniquement la bibliothèque standard Go. Le dossier site contient les
-ressources compilées de l’interface.
+d’éditeur inconnu. Les sources et instructions de compilation figurent
+sur https://github.com/axl01mng/Velox. Le code Windows utilise Go, Wails
+et WebView2. Les licences des composants sont incluses sous assets.
 
-Pour recompiler sous Windows avec Go 1.23 ou ultérieur, ouvrez un terminal
-dans le dossier Sources et exécutez la commande suivante.
+Pour recompiler, installez Go 1.26 ou plus récent et Node.js 22 ou plus
+récent. Dans le dossier des sources, exécutez les commandes suivantes.
 
-go build -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o Velox.exe .
+npm ci
+npm test
+npm run windows
 
-Le code d’interface est dans web. Pour le modifier, installez Node.js puis
-lancez npm ci et node build.mjs avant la compilation Go. Les ressources
-d’icône Windows ont été générées avec go-winres 0.3.3 à partir de winres.
+Le fichier produit est dist/Velox.exe.

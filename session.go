@@ -11,10 +11,11 @@ import (
 )
 
 type result struct {
-	Active bool     `json:"active"`
-	Until  int64    `json:"until"`
-	Config settings `json:"config"`
-	Error  string   `json:"error,omitempty"`
+	OpenFocus bool     `json:"openFocus,omitempty"`
+	Active    bool     `json:"active"`
+	Until     int64    `json:"until"`
+	Config    settings `json:"config"`
+	Error     string   `json:"error,omitempty"`
 }
 type session struct {
 	scan      func() (detection, error)
@@ -24,10 +25,10 @@ type session struct {
 	lastProbe time.Time
 	probeLock sync.Mutex
 	sync.Mutex
-	state    result
-	socket   net.Conn
-	lastSeen time.Time
-	launch   func(int, string) bool
+	state   result
+	socket  net.Conn
+	closing bool
+	launch  func(int, string) bool
 }
 type message struct {
 	Token string
@@ -187,7 +188,6 @@ func (s *session) start(c settings) string {
 		if !ok {
 			s.state.Error = "cleanup"
 		}
-		s.lastSeen = time.Now()
 	}()
 	return ""
 }
@@ -229,75 +229,48 @@ func (s *session) stopIf(expected net.Conn) {
 }
 func (s *session) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	if r.URL.Path == "/api/ping" {
-		if s.probe == nil {
-			http.Error(w, "ICMP indisponible", 503)
-			return
-		}
-		s.probeLock.Lock()
-		if time.Since(s.lastProbe) < 25*time.Millisecond {
-			s.probeLock.Unlock()
-			http.Error(w, "Patientez", 429)
-			return
-		}
-		s.lastProbe = time.Now()
-
-		s.probeLock.Unlock()
-		ms, err := s.probe()
-		if err != nil {
-			http.Error(w, "Écho indisponible", 504)
-			return
-		}
-		json.NewEncoder(w).Encode(map[string]uint32{"ms": ms})
-		return
-	}
-	if r.URL.Path == "/api/stop" {
-		s.stop()
-	}
-	s.Lock()
-	defer s.Unlock()
+	d := Desktop{s: s}
+	var reply any
+	var err error
 	switch r.URL.Path {
+	case "/api/ping":
+		p := d.Ping()
+		if p.Code != 200 {
+			http.Error(w, "Mesure indisponible", p.Code)
+			return
+		}
+		reply = p
 	case "/api/apps":
 		if s.list == nil {
-			http.Error(w, "Liste indisponible", 503)
+			http.Error(w, "Indisponible", 503)
 			return
 		}
-		apps, err := s.list()
-		if err != nil {
-			http.Error(w, "Actualisation impossible", 503)
-			return
-		}
-		s.lastSeen = time.Now()
-		json.NewEncoder(w).Encode(map[string]any{"names": apps, "plan": s.focusPlan})
-		return
+		reply, err = d.Apps()
 	case "/api/detect":
 		if s.scan == nil {
-			http.Error(w, "Détection indisponible", 503)
+			http.Error(w, "Indisponible", 503)
 			return
 		}
-		hits, err := s.scan()
-		if err != nil {
-			http.Error(w, "Détection impossible", 503)
-			return
-		}
-		s.lastSeen = time.Now()
-		json.NewEncoder(w).Encode(hits)
-		return
+		reply, err = d.Detect()
 	case "/api/start":
-		config, ok := parseBody(w, r)
+		c, ok := parseBody(w, r)
 		if !ok {
 			return
 		}
-		if !s.state.Active {
-			s.state.Error = s.start(config)
-		}
-	case "/api/status", "/api/stop":
+		reply = d.Start(c)
+	case "/api/stop":
+		reply = d.Stop()
+	case "/api/status":
+		reply = d.Status()
 	default:
 		http.NotFound(w, r)
 		return
 	}
-	s.lastSeen = time.Now()
-	json.NewEncoder(w).Encode(s.state)
+	if err != nil {
+		http.Error(w, "Indisponible", 503)
+		return
+	}
+	json.NewEncoder(w).Encode(reply)
 }
 func dialWorker(port int, token string, run executor) {
 	if port < 1024 || port > 65535 || len(token) != 64 {

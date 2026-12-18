@@ -53,7 +53,7 @@ jobs:
         run: |
           npm ci --no-fund --no-audit
           npm test
-          GOOS=windows GOARCH=amd64 go vet -buildvcs=false ./...
+          GOOS=windows GOARCH=amd64 go vet -tags desktop,production -buildvcs=false ./...
           npm run windows
           cd dist
           printf '%s  Velox.exe\n' "$SHA256" > SHA256.txt
@@ -65,9 +65,42 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  windows:
+    name: Tester la fenêtre sous Windows
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: velox-windows
+          path: dist
+      - name: Vérifier WebView2 sur la machine de test
+        shell: pwsh
+        run: |
+          $runtime = "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe"
+          if (!(Test-Path $runtime)) {
+            $setup = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $setup
+            $cert = Get-AuthenticodeSignature $setup
+            if ($cert.Status -ne 'Valid' -or $cert.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,') {
+              throw 'Invalid installer signature'
+            }
+            Start-Process $setup -ArgumentList '/silent','/install' -Wait
+          }
+      - name: Tester le lancement, la réouverture et la fermeture du fichier publié
+        env:
+          SHA256: ${{ inputs.sha256 }}
+        shell: pwsh
+        run: ./tests/windows-smoke.ps1
+
   attach:
     name: Joindre les fichiers au brouillon
-    needs: build
+    needs: windows
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
