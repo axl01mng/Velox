@@ -1,0 +1,210 @@
+/* Navigation et commandes */
+:root{--out:cubic-bezier(.22,.85,.25,1);--spring:cubic-bezier(.18,1.3,.46,1)}
+nav{position:relative}
+nav:has(.navBar) a.selected:after,.short{display:none}
+.navBar{position:absolute;bottom:-1px;left:0;height:3px;width:1px;background:#4b88ff;transform-origin:left center;pointer-events:none}
+.navBar:after{content:'';position:absolute;inset:-12px 0 0;background:linear-gradient(transparent,#438bff20)}
+nav.ready .navBar{transition:transform .28s var(--out)}
+nav a svg,.detailLink svg,.btn svg,.brand img,.iconBtn svg,.symbol,.profile svg,.chevrondown{transition:transform .3s var(--spring),filter .3s}
+.brand:is(:hover,:focus-visible) img{transform:rotate(12deg) scale(1.13);filter:drop-shadow(0 0 9px #2054ff)}
+.iconBtn:hover .settings{transform:rotate(50deg)}
+.iconBtn:hover .x{transform:rotate(90deg)}
+.detailLink:hover svg,.btn:hover .slidershorizontal{transform:translateX(3px)}
+nav a:hover svg,.profile:hover svg,.btn:hover .gauge{transform:scale(1.13)}
+.btn:hover .crosshair,nav a:hover .crosshair{transform:rotate(45deg) scale(1.1)}
+.btn:hover .zap{transform:rotate(9deg) scale(1.16)}
+.btn:hover .arrowleft{transform:translateX(-3px)}
+.btn:hover .download{animation:land .45s var(--out)}
+@keyframes land{40%{transform:translateY(3px)}65%{transform:translateY(-2px)}}
+.iconBtn,.source{position:relative}
+.iconBtn:before,.source:before{content:'';position:absolute;inset:-6px}
+.source:before{inset:-10px -2px}
+.link,.btn,.bordered,dialog .actions .btn,.localImage .btn,.formfield select,.detailLink{min-height:44px}
+.timePick select{height:36px}
+.link{padding-inline:3px}
+footer{padding-block:14px}
+.btn,.appRow,.profile,.metric,#focusFilter button{position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.ripple{position:absolute;pointer-events:none;border-radius:50%;background:#c5dfff;opacity:0}
+.btn,.appRow,.metric,.profile,#focusFilter button{transition:background-color .17s,border-color .17s,color .17s,box-shadow .24s,scale .14s var(--out)}
+:is(.btn,.appRow,.profile,.metric,#focusFilter button):not(:disabled):active{scale:.98}
+.btn.primary{box-shadow:0 6px 26px #125cff38,inset 0 1px #ffffff38}
+.btn.primary:before{content:'';position:absolute;inset:0;transform:translateX(-115%) skewX(-20deg);background:linear-gradient(90deg,transparent,#e6f4ff4a,transparent);pointer-events:none}
+.btn.primary:is(:hover,:focus-visible):not(:disabled):before,html[data-motion=full] .hero .btn.primary:before{animation:sheen .8s var(--out)}
+html[data-motion=full] .hero .btn.primary:is(:hover,:focus-visible):before{animation-name:glide}
+@keyframes sheen{to{transform:translateX(115%) skewX(-20deg)}}
+@keyframes glide{to{transform:translateX(115%) skewX(-20deg)}}
+.btn.primary:hover:not(:disabled){box-shadow:0 6px 30px #125cff63,inset 0 1px #ffffff50}
+input[type=checkbox]:before{transition:transform .25s var(--spring)}
+.radio{transition:background-color .16s,border-width .22s var(--spring),border-color .16s}
+.profile[aria-pressed=true] .radio{animation:bounce .32s var(--out)}
+@keyframes bounce{0%{transform:scale(.7)}55%{transform:scale(1.22)}}
+:is(.appRow,.metric):hover .symbol{transform:scale(1.075) rotate(-5deg)}
+:is(.link,.btn,.appRow,.iconBtn,.profile,summary,.metric,.plot,select,#focusFilter button):focus-visible{outline:2px solid #89b5ff;outline-offset:3px}
+#focusList button:focus-visible,#appList .appRow:has(:focus-visible){outline:2px solid #a6caff;outline-offset:-3px}
+dialog[open]{animation:open .24s var(--out)}
+dialog[open]::backdrop{animation:fade .18s ease-out}
+@keyframes open{from{opacity:.5;transform:translateY(12px) scale(.97)}}
+@keyframes fade{from{opacity:0}}
+/* Mouvement autour de l’œil. Le fond reste fixe. */
+.orbit{position:absolute;width:100%;height:100%;inset:0;opacity:.61;transition:opacity .32s}
+.art.custom .orbit{display:none}
+.comet{animation:loop 12s linear infinite}
+.comet.reverse{animation-duration:16s;animation-direction:reverse;animation-delay:-4s}
+@keyframes loop{to{stroke-dashoffset:-1000}}
+.stars path,.wave{transform-box:fill-box;transform-origin:center}
+.stars path{animation:twinkle 4.2s ease-in-out infinite}
+.stars path:nth-child(2){animation-delay:-1s}
+.stars path:nth-child(3){animation-delay:-2.3s}
+.stars path:nth-child(4){animation-delay:-3.5s}
+@keyframes twinkle{0%,100%{opacity:.38;transform:scale(.65)}50%{opacity:1;transform:scale(1.06) rotate(25deg)}}
+:is(.testing,.boosting,.changing) .orbit,.hero:hover .orbit{opacity:.95}
+:is(.testing,.boosting,.changing) .orbit .comet{animation-duration:3.8s}
+:is(.testing,.boosting,.changing) .orbit .reverse{animation-duration:6s}
+.sessionTrack{position:absolute;bottom:0;left:0;right:0;height:3px;background:#12243e85}
+.sessionTrack:before,#testProgress i:before{content:'';display:block;width:100%;height:100%;transform-origin:left center;transform:scaleX(var(--done,0));background:var(--green);transition:transform .18s var(--out)}
+.sessionTrack:before{transition-duration:1s;transition-timing-function:linear}
+.changing .boostBtn svg,[aria-busy=true] .refreshcw,.changing #focusButtons svg{animation:spin 1s linear infinite}
+.changing .boostBtn:before,.changing #focusButtons .btn:before{animation:sheen 1.25s infinite}
+.live:not(.off) .dot,.badge.on .dot{animation:beacon 2.8s ease-out infinite}
+@keyframes beacon{0%,30%{box-shadow:0 0 0 0 #28efae44}75%,100%{box-shadow:0 0 0 6px #28efae00}}
+/* Étapes du test et lecture des valeurs */
+.testStatus{display:grid;align-content:center;justify-items:stretch}
+.lastTest{margin:0;gap:6px;min-height:44px;white-space:nowrap;justify-content:center;padding-inline:4px}
+.lastTest svg{color:#47daae;width:16px;height:16px}
+.lastTest.incomplete svg{color:#ffb451}
+.lastTest:hover:not(:disabled){color:white}
+.lastTest:disabled{min-height:24px;color:#c9dcff;opacity:1;font-size:12px;font-weight:550;font-variant-numeric:tabular-nums}
+#testProgress{display:flex;gap:4px;min-width:123px;margin-top:3px}
+#testProgress i{display:block;width:100%;height:4px;border-radius:9px;overflow:hidden;background:#2c364d}
+#testProgress i:before{background:#5798ff}
+#testProgress i+ i:before{background:#73bfff}
+#testProgress i:last-child:before{background:#a68aff}
+.testing .testBtn{background:#19253e;border-color:#416199}
+.testing .testBtn .square{width:13px;height:13px;fill:currentColor}
+.metric:is(:hover,.measuring){border-color:color-mix(in srgb,var(--ink) 57%,#273043);box-shadow:inset 0 0 34px color-mix(in srgb,var(--ink) 7%,transparent)}
+.metric.measuring:after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,color-mix(in srgb,var(--ink) 9%,transparent),transparent 70%);animation:sheen 1.55s linear infinite;transform:translateX(-115%);pointer-events:none}
+.metric.measuring .symbol svg{animation:bounce 1.2s ease-in-out infinite}
+.metricVal b{font-variant-numeric:tabular-nums}
+.plot[role=slider]{cursor:crosshair;border-radius:6px}
+.chartCard:has(.live:not(.off)) .wave{animation:wave 1.85s ease-out infinite}
+@keyframes wave{from{transform:scale(.6);opacity:.5}to{transform:scale(1.35);opacity:0}}
+.cursor{position:absolute;top:0;bottom:28px;width:1px;background:linear-gradient(#82afff55,#82afffcc,#82afff33);pointer-events:none}
+.cursor:after{content:'';position:absolute;left:0;top:var(--pos);width:8px;height:8px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #a3d8ff;background:#296dff;box-shadow:0 0 0 5px #478cff33}
+.hint{animation:fade .15s ease-out;max-width:100%;font-variant-numeric:tabular-nums}
+.latencyStats{min-height:44px}
+.report{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.report>div{background:#0d121c;border:1px solid #252f43;border-radius:12px;padding:12px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px;color:#b9c9e2;font-size:12px}
+.report svg{color:var(--ink);width:16px}
+.report b{grid-column:span 2;font-size:18px;letter-spacing:-.03em;color:white;font-weight:620}
+#toast{display:flex;gap:12px;align-items:center;text-align:left;background:#182236f7;padding:8px 12px 8px 16px;min-height:56px;z-index:15;overflow-wrap:anywhere}
+#toast>svg{color:#86b1ff}
+#toast.ok{border-color:#296359}
+#toast.ok>svg{color:var(--green)}
+#toast.ok .circlecheck path,.lastTest .circlecheck path{stroke-dasharray:20;animation:draw .5s ease-out}
+@keyframes draw{from{stroke-dashoffset:20}}
+#toast .link{color:#8fbdff;font-weight:620;white-space:nowrap}
+#toast .iconBtn svg{width:17px}
+#toast .iconBtn{margin-left:auto}
+tbody tr{transition:background .16s}
+tbody tr:hover{background:#1b263b}
+/* Groupes, filtres et adaptation tactile */
+summary{display:flex;align-items:center;font-size:14px;font-weight:600;gap:10px;cursor:pointer;min-height:44px;list-style:none;border-radius:6px;transition:color .18s}
+summary::-webkit-details-marker{display:none}
+summary:hover{color:#92bbff}
+summary .chevrondown{width:16px;color:#acc3eb}
+details[open] .chevrondown{transform:rotate(180deg)}
+#appList{margin-top:12px}
+#appList details+details{border-top:1px solid var(--border);padding-top:7px}
+summary small{margin-left:auto;color:var(--muted);font-size:12px;font-weight:500;letter-spacing:.01em}
+.groupRows{display:grid;gap:9px;padding:4px 0}
+details.diag{padding-block:12px}
+.diag summary{font-size:16px}
+.diag summary .shieldcheck{color:var(--green)}
+.diag summary .chevrondown{margin-left:auto}
+details.diag p:last-child{padding-bottom:10px}
+.searchBox{transition:border-color .18s,box-shadow .18s}
+.searchBox:focus-within{box-shadow:0 0 0 3px #498bff21;color:#74acff}
+#focusFilter{display:flex;margin-top:12px;gap:4px;padding:3px;background:#0b0f18;border:1px solid #222b3c;border-radius:12px}
+#focusFilter button{border:1px solid transparent;color:#aab8cf;font-size:13px;font-weight:520;flex:1;min-height:42px;border-radius:8px;justify-content:center;line-height:1.24}
+#focusFilter button:hover{color:#f7fbff;background:#152034}
+#focusFilter button[aria-pressed=true]{color:#a5c9ff;background:#1a2b47;border-color:#264775}
+#focusFilter button:nth-child(2){flex:1.4}
+.stepTag{background:#1b263a;color:#a3b8db;line-height:24px;padding:0 9px;border-radius:8px;font-size:11.5px;white-space:nowrap;font-weight:530;transition:color .2s,background-color .2s}
+.stepTag.ready{background:#0e302b;color:#69e3bf;animation:bounce .3s var(--out)}
+#focusSummary:has(+label){margin-top:12px}
+#focusList .appRow{min-height:68px}
+@media(any-pointer:coarse),(max-width:820px){
+  .timePick select,#focusFilter button{min-height:44px}
+  .iconBtn{width:44px;height:44px}
+  .iconBtn:before{display:none}
+  .source:before{inset:-11px -2px}
+  .head .iconBtn{margin-right:-9px}
+}
+@media(max-width:980px){
+  .titlebar .lastTest{display:flex}
+  .lastTest span:not(.short),.testing .testBtn span:not(.short){display:none}
+  .lastTest .short,.testing .testBtn .short{display:inline}
+  #testProgress{min-width:100px}
+}
+@media(max-width:820px){
+  .titlebar .right{gap:7px}
+  .titlebar .btn{font-size:13px;padding:0 12px}
+}
+@media(max-width:735px){.focusLink{display:none}}
+@media(max-width:640px){
+  .titlebar .btn,.titlebar .lastTest,.titlebar .lastTest:disabled{font-size:12px}
+  .titlebar .btn{padding:0 10px}
+  #testProgress{min-width:80px}
+  #focusFilter button{font-size:12px}
+  .orbit{opacity:.52}
+  .chartCard .cardHead{flex-wrap:wrap}
+  #toast{bottom:12px;padding:9px 6px 9px 12px;gap:8px;font-size:12px}
+  #toast .iconBtn{width:36px}
+  .hint{font-size:11px}
+}
+@media(max-width:500px){
+  .lastTest:not(:disabled) .short{display:none}
+  .lastTest:not(:disabled){width:44px}
+  .lastTest:not(:disabled) svg{width:20px;height:20px}
+  #accueil .titlebar{flex-wrap:wrap;position:relative}
+  #accueil .titlebar .right{margin-left:auto;gap:4px}
+  #accueil .titlebar h1{font-size:clamp(18px,5vw,23px)}
+  .titlebar .lastTest:disabled{font-size:11px}
+  #toast>svg{display:none}
+  .latencyStats{padding-top:12px}
+}
+@media(max-width:390px){
+  .report>div{padding:9px;font-size:11px;gap:4px}
+  .report>div b{font-size:16px}
+  .report svg{display:none}
+  .report span{grid-column:span 2}
+  .titlebar .btn{padding:0 8px;gap:4px;font-size:11.5px}
+  #accueil .titlebar{gap:3px}
+  .lastTest:disabled{padding-inline:0}
+  .stepTag{font-size:10px;padding:0 6px}
+}
+@media(max-width:365px){
+  #accueil .titlebar h1{font-size:16px}
+  #accueil .titlebar .btn{gap:3px;font-size:11px;padding:0 6px}
+  .titlebar .lastTest:disabled{font-size:10px}
+  #testProgress{min-width:67px}
+  .chartCard .timePick select{font-size:10px;padding:0 19px 0 5px}
+  .timePick svg{right:4px}
+  .chartCard #pause{margin-right:-9px}
+}
+html[data-motion=reduced] *,html[data-motion=reduced] *::before,html[data-motion=reduced] *::after,html[data-motion=reduced] dialog::backdrop{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html[data-motion=reduced] :is(button,a,.appRow):active{scale:1;transform:none}
+html[data-motion=reduced] :is(button,a,.appRow):hover :is(img,.symbol,svg){transform:none}
+html[data-motion=reduced] .comet{display:none}
+html[data-motion=reduced] .orbit{opacity:.43}
+
+#focusTrack{position:relative;margin-top:8px;overflow:hidden;border-radius:4px;background:#223450}
+#focusState{font-variant-numeric:tabular-nums}
+#modal ol.next{color:#f3f6ff}
+#modal ol.next li::marker{font-weight:bold;color:#82b0ff}
+.badge.on{animation:bounce .32s ease-out}
+@media(max-width:500px){
+  nav a{justify-content:center;min-width:44px}
+  .titlebar .lastTest:not(:disabled){width:44px}
+}
+.partialNote{margin:0 0 15px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:520;color:#ffcb88}

@@ -1,0 +1,31 @@
+{
+ "apps": [
+  ["OneDrive","OneDrive.exe","Cloud","#5daaff"],
+  ["Google Drive","GoogleDriveFS.exe","HardDrive","#47d7af"],
+  ["Dropbox","Dropbox.exe","FolderSync","#5888ff"],
+  ["iCloud Drive","iCloudDrive.exe","Cloud","#a9c5e8"],
+  ["iCloud Photos","iCloudPhotos.exe","Image","#b28bff"],
+  ["MEGA","MEGAsync.exe","FolderSync","#ff817c"],
+  ["qBittorrent","qbittorrent.exe","ArrowUp","#70b6ff"],
+  ["µTorrent","uTorrent.exe","ArrowUp","#75db86"],
+  ["Syncthing","syncthing.exe","FolderSync","#64e7e7"]
+ ],
+ "games": [
+  ["Aucun jeu sélectionné",""],
+  ["Apex Legends","r5apex_dx12.exe","r5apex.exe"],
+  ["Call of Duty / Warzone","cod.exe"],
+  ["Counter-Strike 2","cs2.exe"],
+  ["Dota 2","dota2.exe"],
+  ["EA Sports FC 26","FC26.exe"],
+  ["Fortnite","FortniteClient-Win64-Shipping.exe"],
+  ["GTA V Online","GTA5.exe","GTA5_Enhanced.exe"],
+  ["League of Legends","League of Legends.exe"],
+  ["Minecraft Bedrock","Minecraft.Windows.exe"],
+  ["Overwatch 2","Overwatch.exe"],
+  ["PUBG","TslGame.exe"],
+  ["Rainbow Six Siege","RainbowSix.exe","RainbowSix_DX11.exe"],
+  ["Roblox","RobloxPlayerBeta.exe"],
+  ["Rocket League","RocketLeague.exe"],
+  ["VALORANT","VALORANT-Win64-Shipping.exe"]
+ ]
+}

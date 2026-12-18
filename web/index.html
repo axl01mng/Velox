@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090c13">
+  <meta name="app-key" content="{{KEY}}">
+  <title>Velox • Tableau de bord</title>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg?v=12">
+  <link rel="preload" as="font" href="/inter.woff2" crossorigin>
+  <link rel="preload" as="image" href="/eye.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/motion.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap head">
+      <a class="brand" href="#accueil" aria-label="Velox, accueil"><img src="/mark.svg?v=12" alt="">Velox</a>
+      <nav aria-label="Navigation principale">
+        <a href="#accueil" data-page="accueil" class="selected"><i data-i="LayoutDashboard"></i>Vue d’ensemble</a>
+        <a href="#optimisation" data-page="optimisation"><i data-i="SlidersHorizontal"></i>Optimisation</a>
+        <a href="#focus" data-page="focus"><i data-i="Crosshair"></i>Focus</a>
+        <a href="#historique" data-page="historique"><i data-i="History"></i>Historique</a>
+      </nav>
+      <div class="right">
+        <span class="status" id="status"><i class="dot"></i><span id="network">En ligne</span></span>
+        <span class="separator"></span>
+        <button class="iconBtn" data-action="settings" title="Paramètres" aria-label="Paramètres"><i data-i="Settings"></i></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="accueil" class="page">
+      <div class="titlebar">
+        <h1>Tableau de bord</h1>
+        <div class="right"><div class="testStatus">
+            <button class="lastTest" id="lastTest" aria-live="polite" data-action="loadInfo" hidden></button>
+            <div id="testProgress" role="progressbar" aria-label="Test de connexion" aria-valuemin="0" aria-valuemax="100" hidden><i></i><i></i><i></i></div>
+          </div>
+          <a class="btn focusLink" href="#focus"><i data-i="Crosshair"></i>Mode Focus</a>
+          <button class="btn testBtn" data-action="test"><i data-i="Gauge"></i>Lancer un test</button>
+        </div>
+      </div>
+      <div class="hero">
+        <div class="art" aria-hidden="true">
+          <svg class="orbit" viewBox="0 0 760 220" fill="none">
+            <g transform="rotate(-12 375 105)">
+              <ellipse cx="375" cy="105" rx="211" ry="81" stroke="#154af7" stroke-opacity=".28"/>
+              <ellipse class="comet" cx="375" cy="105" rx="211" ry="81" pathLength="1000" stroke="#0634ee" stroke-width="1.5" stroke-dasharray="54 5 5 936"/>
+              <ellipse class="comet" cx="375" cy="105" rx="211" ry="81" pathLength="1000" stroke="#f8fcff" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 998"/>
+            </g>
+            <g transform="rotate(13 375 105)">
+              <ellipse cx="375" cy="105" rx="185" ry="90" stroke="#e6f4ff" stroke-opacity=".47"/>
+              <ellipse class="comet reverse" cx="375" cy="105" rx="185" ry="90" pathLength="1000" stroke="#e6f4ff" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 9 28 962"/>
+            </g>
+            <g class="stars" fill="#1442ff">
+              <path d="M170 40l2 9 10 2-10 2-2 9-2-9-10-2 10-2Z"/>
+              <path d="M576 137l2 9 10 2-10 2-2 9-2-9-10-2 10-2Z"/>
+              <path d="M541 19l1.5 6 6 1.5-6 1.5-1.5 6-1.5-6-6-1.5 6-1.5Z"/>
+              <path d="M222 178l1.5 6 6 1.5-6 1.5-1.5 6-1.5-6-6-1.5 6-1.5Z"/>
+            </g>
+          </svg>
+        </div>
+        <div class="sessionTrack" hidden aria-hidden="true"></div>
+        <div class="heroText">
+          <div class="heroHeading"><h2>Boost réseau</h2><span class="badge" id="badge"><i class="dot"></i><span>Inactif</span></span></div>
+          <p id="heroDesc">Réduisez les pics de ping en limitant les envois en arrière-plan.</p>
+          <div class="actions">
+            <button class="btn primary boostBtn" data-action="boost"><i data-i="Zap"></i>Activer le boost</button>
+            <a class="btn secondary" href="#optimisation"><i data-i="SlidersHorizontal"></i>Configurer</a>
+          </div>
+        </div>
+      </div>
+      <div id="metrics" class="grid metrics"></div>
+      <div class="grid bottomGrid">
+        <article class="card chartCard">
+          <div class="cardHead">
+            <div class="inline"><h2>Latence</h2><button class="source" id="source" data-action="source" title="Méthode de mesure">HTTP</button><span class="live" id="live"><i class="dot"></i><span>En direct</span></span></div>
+            <div class="inline">
+              <div class="pick timePick"><select id="range" aria-label="Période du graphique"><option value="60">1 minute</option><option value="300">5 minutes</option><option value="900">15 minutes</option></select><i data-i="ChevronDown"></i></div>
+              <button class="iconBtn" id="pause" data-action="pause" aria-label="Suspendre le suivi" title="Suspendre le suivi"><i data-i="Pause"></i></button>
+            </div>
+          </div>
+          <div class="plot" id="plot" role="img" aria-label="Évolution de la latence"><svg id="chart" aria-hidden="true"></svg><div class="cursor" hidden></div><div class="hint" id="tip" hidden></div></div>
+          <button class="latencyStats" id="latencyStats" data-action="loadInfo" aria-label="Comprendre le ping au repos et pendant les transferts"></button>
+        </article>
+        <article class="card profileCard">
+          <div class="cardHead"><h2>Profil de boost</h2><button class="iconBtn" aria-label="À propos des profils" title="À propos des profils" data-action="profiles"><i data-i="Info"></i></button></div>
+          <div class="profiles" id="profiles" role="group" aria-label="Profil de boost"></div>
+          <a class="detailLink" href="#optimisation" id="profileDetail"></a>
+        </article>
+      </div>
+    </section>
+    <section id="optimisation" class="page" hidden>
+      <div class="titlebar"><h1>Optimisation</h1><a class="btn back" href="#accueil"><i data-i="ArrowLeft"></i>Retour</a></div>
+      <div class="grid optGrid">
+        <article class="card">
+          <div class="cardHead"><h2>Applications à limiter</h2><button id="detect" class="link" data-action="detect" hidden><i data-i="RefreshCw"></i>Détecter</button></div>
+          <p>Choisissez les applications dont Windows limitera le débit d’envoi pendant le boost. Les téléchargements restent libres.</p>
+          <p class="sm" id="detectionNote" hidden>Détecter sélectionne les applications reconnues qui tournent sur ce PC. La détection reste locale.</p>
+          <div id="appList" class="appList"></div>
+          <div class="helpText"><i data-i="Info"></i>Une limite a un effet uniquement si l’application envoie des données. Sélectionnez les services que vous utilisez.</div>
+        </article>
+        <div class="optColumn">
+          <article class="card">
+            <div class="cardHead"><h2>Réglages du boost</h2><button class="iconBtn" aria-label="À propos des profils" data-action="profiles"><i data-i="Info"></i></button></div>
+            <label class="formfield">Profil de boost<div class="pick"><select id="mode"></select><i data-i="ChevronDown"></i></div></label>
+            <div id="gameField">
+              <label class="formfield">Jeu prioritaire<div class="pick"><select id="game"></select><i data-i="ChevronDown"></i></div></label>
+              <p class="explain" id="gameDescription"></p>
+            </div>
+            <label class="formfield">Débit d’envoi maximal par application<div class="pick"><select id="rate"></select><i data-i="ChevronDown"></i></div></label>
+            <p class="explain" id="autoRate"></p>
+            <label class="formfield">Durée du boost<div class="pick"><select id="duration"></select><i data-i="ChevronDown"></i></div></label>
+            <button class="btn primary boostBtn wide" data-action="boost"><i data-i="Zap"></i>Activer le boost</button>
+            <p class="sm muted" id="saveInfo"></p>
+          </article>
+          <article class="card diag" id="diag"></article>
+        </div>
+      </div>
+    </section>
+    <section id="focus" class="page" hidden>
+      <div class="titlebar"><h1>Mode Focus</h1><a class="btn back" href="#accueil"><i data-i="ArrowLeft"></i>Retour</a></div>
+      <div class="grid optGrid focusGrid">
+        <article class="card">
+          <div class="cardHead"><h2 id="focusPickerTitle">Application prioritaire</h2>
+            <button id="refreshFocus" class="link" data-action="refreshFocus" hidden><i data-i="RefreshCw"></i>Actualiser</button>
+          </div>
+          <p id="focusInfo"></p>
+          <div class="searchBox"><i data-i="Search"></i><input id="focusSearch" type="search" autocomplete="off" placeholder="Rechercher une application" aria-label="Rechercher une application"></div>
+          <div id="focusFilter" role="group" aria-label="Filtrer les applications">
+            <button type="button" aria-pressed="true" data-filter="all">Tout</button>
+            <button type="button" aria-pressed="false" data-filter="games">Jeux reconnus</button>
+            <button type="button" aria-pressed="false" data-filter="other">Autres</button>
+          </div>
+          <div id="focusList" class="appList" role="group" aria-labelledby="focusPickerTitle"></div>
+          <div id="focusMessage" class="explain" role="status"></div>
+        </article>
+        <div class="optColumn">
+          <article class="card">
+            <div class="cardHead"><h2>Priorité réseau</h2><span id="focusState" class="stepTag"></span></div>
+            <div class="summary" id="focusSummary"></div>
+            <div class="sessionTrack" id="focusTrack" hidden aria-hidden="true"></div>
+            <label class="formfield">Durée maximale<div class="pick"><select id="focusDuration"></select><i data-i="ChevronDown"></i></div></label>
+            <label class="switchRow"><span><strong>Limiter les envois concurrents</strong><small>Synchronisation et partage de fichiers en cours</small></span><input type="checkbox" id="focusLimit" checked></label>
+            <p class="explain" id="focusLimitInfo"></p>
+            <div id="focusButtons"></div>
+            <p class="sm muted" id="focusFoot"></p>
+          </article>
+          <details class="card diag">
+            <summary><i data-i="ShieldCheck"></i>Règles temporaires<i data-i="ChevronDown"></i></summary>
+            <p>Windows marque les paquets sortants de l’application choisie. Le routeur décide de la priorité. Toutes les fenêtres portant le même nom d’exécutable sont concernées.</p>
+            <p>Fermez l’application ou arrêtez le Focus pour retirer les règles. Aucun nom de programme ouvert n’est envoyé au serveur web.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section id="historique" class="page" hidden>
+      <div class="titlebar"><h1>Historique</h1>
+        <div class="inline"><button class="btn" data-action="export" id="export"><i data-i="Download"></i>Exporter</button><button class="iconBtn bordered" aria-label="Effacer l’historique" title="Effacer l’historique" data-action="clear" id="clear"><i data-i="Trash2"></i></button></div>
+      </div>
+      <article class="card">
+        <div class="cardHead"><h2>Tests de connexion</h2><span class="muted sm" id="count"></span></div>
+        <div id="compare" hidden></div><div id="records"></div>
+      </article>
+    </section>
+    <footer><span><i data-i="Globe"></i>Tests via Cloudflare</span><button class="link" data-action="windows" id="download"><i data-i="MonitorDown"></i>Version Windows</button></footer>
+  </main>
+  <input id="customArt" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+  <dialog id="dialog" aria-labelledby="modalHeading"><div id="modal"></div></dialog>
+  <div id="toast" role="status" hidden></div>
+  <noscript>Activez JavaScript pour utiliser Velox.</noscript>
+</body>
+</html>

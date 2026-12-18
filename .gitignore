@@ -1,0 +1,26 @@
+# Fichiers générés
+/node_modules/
+/site/
+/release/
+/dist/
+*.exe
+*.zip
+*.test
+*.log
+/velox
+/velox-preview
+coverage.*
+
+# Préférences locales, accès et outils de développement
+profil.json
+focus.json
+.env
+.env.*
+*.pem
+*.key
+.npmrc
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+__pycache__/

@@ -1,0 +1,172 @@
+import {appear,pop} from './motion.js';
+import {apps,games} from '../assets/catalog.json';
+import {cap} from './latency.js';
+
+const $=q=>document.querySelector(q);
+const presets=[
+ ['Choisir sur mon PC',''],['Discord','Discord.exe'],['Google Chrome','chrome.exe'],
+ ['Microsoft Edge','msedge.exe'],['Mozilla Firefox','firefox.exe'],['Microsoft Teams','ms-teams.exe'],
+ ['Zoom','Zoom.exe'],['OBS Studio','obs64.exe'],['Steam','steam.exe'],['Spotify','Spotify.exe'],
+ ...games.slice(1).map(g=>g.slice(0,2))
+];
+const same=(a,b)=>a.toLowerCase()===b.toLowerCase();
+const targetName=s=>presets.find(p=>same(s,p[1]))?.[0]??apps.find(a=>same(a[1],s))?.[0]??s.replace(/\.exe$/i,'');
+const iconFor=name=>!name?'Monitor':games.slice(1).some(g=>g.slice(1).some(exe=>same(exe,name)))?'Gamepad2':presets.slice(2,5).some(p=>same(p[1],name))?'Globe':'AppWindow';
+
+export function initFocus({native,api,icon,symbol,modal,btn,mb,minutes,notify,getState,propose}){
+  let selected='',names=[],first=true,busy=false,error='',seq=0;
+  let previousState='false|false|',filter='all';
+  const filters=Array.from(document.querySelectorAll('#focusFilter button'));
+  for(const node of filters)node.onclick=()=>{
+    if(node.dataset.filter===filter)return;
+    filter=node.dataset.filter;
+    filters.forEach(el=>el.setAttribute('aria-pressed',el===node));
+    drawList();appear(list);
+  };
+  const list=$('#focusList'),search=$('#focusSearch'),duration=$('#focusDuration'),limit=$('#focusLimit');
+  duration.innerHTML=[15,30,60,120,240].map(d=>'<option value="'+d+'">'+minutes(d)+'</option>').join('');
+  duration.value='60';
+  if(native){
+    $('#focusInfo').textContent='Sélectionnez un programme ouvert dans votre session Windows. Les processus portant le même nom sont regroupés.';
+    $('#focusPickerTitle').textContent='Applications ouvertes';
+    $('#refreshFocus').hidden=false;
+  }else{
+    $('#focusInfo').textContent='Préparez votre sélection ici. Dans Velox pour Windows, vous pourrez choisir parmi les applications ouvertes sur votre PC.';
+    $('#focusPickerTitle').textContent='Préparer le Focus';
+    names=presets.map(p=>p[1]);
+  }
+  function options(){
+    const {last}=getState();
+    const competing=limit.checked?apps.map((_,i)=>i).filter(i=>!same(selected,apps[i][1])&&names.some(n=>same(n,apps[i][1]))):[];
+    const valid=last&&Date.now()-last.t<600000;
+    const rate=valid?cap(last.up,competing.length,last.loadedUp,last.ping):128;
+    return {profile:0,apps:competing,duration:+duration.value,rate,auto:true,focus:selected};
+  }
+  function drawList(){
+    const {active,changing}=getState();
+    const needle=search.value.trim().toLowerCase();
+    const matches=names.filter(name=>{
+      if(filter!=='all'&&(!name||((filter==='games')!==(iconFor(name)==='Gamepad2'))))return false;
+      return (name+' '+targetName(name)).toLowerCase().includes(needle);
+    });
+    list.setAttribute('aria-busy',busy);
+    list.replaceChildren();
+    if(busy||error||!matches.length){
+      const empty=document.createElement('p');empty.className='appEmpty';
+      empty.textContent=busy?'Recherche des applications…':error||(needle||filter!=='all'?'Aucun résultat. Essayez un autre nom ou le filtre Tout.':'Ouvrez l’application, puis cliquez sur Actualiser.');
+      list.appendChild(empty);
+    }else{
+      for(const name of matches){
+        const row=document.createElement('button');
+        row.type='button';row.className='appRow';
+        row.innerHTML=symbol(iconFor(name),'#72a5ff')+'<span><strong></strong><small></small></span><span class="radio"></span>';
+        row.querySelector('strong').textContent=targetName(name);
+        row.querySelector('small').textContent=name||'Afficher la liste à l’ouverture de Velox';
+        row.setAttribute('aria-pressed',String(same(name,selected)));
+        row.disabled=active||changing;
+        row.onclick=()=>{
+          selected=name;
+          for(const node of list.querySelectorAll('button'))node.setAttribute('aria-pressed',String(node===row));
+          paint();
+          pop(row.querySelector('.radio'));
+          appear($('#focusSummary'));
+        };
+        list.append(row);
+      }
+    }
+    const picked=list.querySelector('[aria-pressed=true]');
+    list.scrollTop=selected&&picked?Math.max(0,picked.offsetTop-list.offsetTop-list.clientHeight/2+picked.offsetHeight/2):0;
+    const count=matches.filter(Boolean).length;
+    $('#focusMessage').textContent=busy||error?'':count+(native?' programme':' suggestion')+(count>1?'s':'')+(native?' dans cette session.':' · La détection se fait sous Windows.');
+  }
+  function paint(){
+    const {active,changing,focus}=getState();
+    const c=focus||options(),name=c.focus;
+    const summary=$('#focusSummary');
+    if(!summary.childElementCount)summary.innerHTML=symbol('Crosshair','#68a5ff')+'<div><b></b><small></small></div>';
+    const state=$('#focusState');
+    state.textContent=changing?'En cours…':focus?'Actif':active?'Boost actif':busy?'Recherche…':!name?'Sélection':native?'À confirmer':'Prêt à exporter';
+    state.classList.toggle('ready',!!name&&!busy&&!changing&&(!active||!!focus));
+    summary.querySelector('b').textContent=name?targetName(name):native?'Aucune application choisie':'Choisir sur mon PC';
+    summary.querySelector('small').textContent=focus?'Focus actif · TCP et UDP':name?'Trafic TCP et UDP · '+name:'Règles de priorité Windows';
+    if(focus){duration.value=c.duration;limit.checked=c.apps.length>0}
+    duration.disabled=limit.disabled=active||changing;
+    search.disabled=active||changing||busy;
+    $('#refreshFocus').disabled=active||changing||busy;
+    $('#refreshFocus').setAttribute('aria-busy',busy);
+    filters.forEach(el=>el.disabled=active||changing||busy);
+    $('#focusLimitInfo').textContent=!limit.checked?'Aucune autre application ne sera limitée.':!native?'Velox proposera de plafonner les envois des logiciels reconnus ouverts sur votre PC.':c.apps.length?mb(c.rate)+' par application · '+c.apps.map(i=>apps[i][0]).join(', '):'Aucun logiciel de synchronisation ou de partage compatible détecté en concurrence.';
+    const buttons=$('#focusButtons');
+    if(native){
+      const html=btn(active?'stopFocus':'startFocus',changing?'Veuillez patienter…':active?(focus?'Arrêter le Focus':'Arrêter le boost'):'Activer le Focus',active?'Square':'Crosshair','wide primary');
+      if(buttons.dataset.actionText!==html){buttons.innerHTML=html;buttons.dataset.actionText=html}
+      buttons.firstChild.disabled=changing||!active&&(busy||!selected||!names.includes(selected));
+    }else{
+      const preset=Math.max(0,presets.findIndex(p=>same(p[1],selected)));
+      if(!buttons.childElementCount){
+        buttons.innerHTML='<a class="btn primary wide" download>'+icon('Download')+'Télécharger pour Windows</a>';
+        buttons.firstChild.onclick=()=>notify('Téléchargement demandé. Extrayez le ZIP et ouvrez Velox.exe pour confirmer le Focus.',6500);
+      }
+      buttons.firstChild.href='/Velox-Windows.zip?focus=1&preset='+preset+'&minutes='+Number(duration.value)+'&limit='+Number(limit.checked);
+    }
+    $('#focusFoot').textContent=!native?'Windows 10 et 11 x64 · ZIP portable non signé. Extrayez le ZIP et ouvrez Velox.exe pour vérifier la sélection.':active&&!focus?'Arrêtez le boost en cours avant de changer de priorité.':focus?'Le Focus s’arrête à la fermeture de l’application ou à la fin du minuteur.':'Vérifiez les réglages avant la demande d’autorisation Windows.';
+  }
+  function sync(force=false){
+    const {active,changing,focus}=getState();
+    const state=[active,changing,focus?.focus].join('|');
+    if(previousState!==state||force){
+      previousState=state;
+      if(focus)selected=focus.focus;
+      drawList();paint();
+    }else if(!active&&!changing&&!$('#focus').hidden)paint();
+  }
+  async function refresh(){
+    if(!native){sync(true);return}
+    const id=++seq;
+    busy=true;error='';sync(true);
+    try{
+      const result=await api('apps');
+      if(seq!==id)return;
+      names=result.names;
+      names.sort((a,b)=>Number(iconFor(a)==='AppWindow')-Number(iconFor(b)==='AppWindow')||a.localeCompare(b,'fr'));
+      if(first&&result.plan){
+        const p=result.plan;
+        duration.value=p.minutes;limit.checked=p.limit;
+        selected=presets[p.preset]?.[1]||'';
+      }
+      if(getState().focus)selected=getState().focus.focus;
+      if(selected&&!names.some(n=>same(n,selected))){
+        notify('Application introuvable. Ouvrez-la puis actualisez la liste.');
+        selected='';
+      }
+      if(selected)selected=names.find(n=>same(n,selected))||'';
+      first=false;
+    }catch{names=[];selected='';error='Liste indisponible. Relancez Velox.exe si le problème persiste.'}
+    finally{if(seq===id){busy=false;sync(true)}}
+  }
+  function confirm(){
+    const {active,changing}=getState();
+    if(!native||busy||active||changing||!names.includes(selected)||!selected)return;
+    const c=options();
+    const detail=c.apps.length?'Envois limités à '+mb(c.rate)+' chacun · '+c.apps.map(i=>apps[i][0]).join(', '):'Aucun autre programme limité.';
+    modal('Activer le Focus ?', '<div class="summary">'+symbol('Crosshair','#72a4ff')+'<div><b id="confirmTarget"></b><small>TCP et UDP · '+minutes(c.duration)+'</small></div></div><p>'+detail+'</p><p>Windows demandera votre autorisation. La priorité dépend du réseau. Les règles seront retirées à la fermeture du programme, à l’arrêt du Focus ou à la fin du minuteur.</p>',btn('close','Annuler')+btn('apply','Activer maintenant','ShieldCheck','primary'));
+    $('#confirmTarget').textContent=selected;propose(c);
+  }
+  search.onkeydown=e=>{
+    if(e.key==='ArrowDown' || e.key==='Enter'){
+      const match=list.querySelector('button:not(:disabled)');
+      if(!match)return;
+      if(e.key==='Enter'&&list.children.length===1)match.click();
+      match.focus();e.preventDefault();
+    }
+  };
+  list.onkeydown=e=>{
+    if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+    e.preventDefault();
+    const row=e.target;
+    const next=e.key==='Home'?list.firstElementChild:e.key==='End'?list.lastElementChild:e.key==='ArrowDown'?row.nextElementSibling:row.previousElementSibling||search;
+    next?.focus();
+  };
+  search.oninput=drawList;limit.onchange=duration.onchange=paint;
+  return {sync,refresh,confirm};
+}

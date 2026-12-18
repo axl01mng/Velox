@@ -1,0 +1,159 @@
+VELOX 1.3   |   Windows 10 et 11, 64 bits (x64)
+
+Mise à jour
+
+Si Velox est déjà actif, arrêtez le boost, fermez ses onglets et attendez la
+fin du service local (environ trois minutes) avant de lancer cette version.
+
+Nouveautés du tableau de bord
+
+• Les trois segments du test suivent les mesures de latence, de réception
+  et d’envoi. Une phase peut finir plus tôt sur une connexion lente.
+• Ouvrez le bilan en cliquant sur Dernier test ou sur les chiffres sous
+  la courbe. Le bilan conserve les valeurs du test terminé, même si le
+  suivi en direct continue. Les animations ne modifient aucune mesure.
+• Sur la courbe, utilisez les flèches pour lire chaque point. Les touches
+  Début et Fin vont aux extrémités. Échap masque l’infobulle.
+• Dans Focus, filtrez les jeux reconnus ou les autres programmes. La touche
+  Entrée sélectionne un résultat unique. Les flèches parcourent la liste.
+• Ouvrez Paramètres, cochez Réduire les animations puis Enregistrer.
+  La réduction des mouvements demandée par Windows est toujours respectée
+  si le navigateur la signale. Les indications de progression restent lisibles.
+
+Mode Focus
+
+1. Extrayez le ZIP et lancez Velox.exe. Ouvrez le programme à privilégier.
+2. Choisissez Focus. Recherchez le nom de l’exécutable et sélectionnez-le.
+   Actualiser relit la liste si vous venez de lancer le programme. Seuls
+   des noms de processus compatibles de la session Windows sont proposés.
+   La page web peut préparer un choix, qui sera vérifié sur votre ordinateur.
+3. Choisissez une durée. L’option Limiter les envois concurrents applique
+   aussi un plafond individuel aux clients de partage et de synchronisation
+   reconnus et ouverts au moment du choix, hors application prioritaire.
+   Vérifiez les noms proposés avant de confirmer.
+4. Cliquez sur Activer le Focus puis approuvez la demande de Windows.
+   Les règles ciblent tous les processus portant le même nom. Dans un
+   navigateur, tous les onglets utilisant cet exécutable sont concernés.
+   Il est parfois nécessaire de rétablir les connexions réseau existantes.
+5. Pour terminer, cliquez sur Arrêter le Focus ou quittez le programme.
+   Si le programme reste actif dans la zone de notification, le mode
+   continue jusqu’à son arrêt complet, à la fin du délai ou à l’arrêt manuel.
+
+La priorité repose sur les marquages DSCP 46 en UDP et 34 en TCP pour les
+paquets sortants de la cible. Un réseau peut les ignorer. Aucune bande passante
+n’est réservée sur le routeur. Le Focus et le boost classique sont exclusifs.
+La liste locale utilise seulement les noms d’exécutables de la session. Ni les
+titres des fenêtres, ni les chemins complets, ni les arguments ne sont lus.
+Le choix de Focus ne fait jamais l’objet d’une activation automatique.
+
+Prise en main du boost classique
+
+1. Extrayez tout le ZIP dans un dossier personnel. Ouvrez Velox.exe.
+   Le panneau s’ouvre dans votre navigateur sur une adresse locale.
+   Il ne faut pas lancer le programme en administrateur au démarrage.
+2. Ouvrez Optimisation puis Ping minimal. Sélectionnez votre jeu et les
+   applications à limiter. Détecter présélectionne les logiciels ouverts
+   reconnus, y compris un jeu si possible. Vérifiez la liste avant activation.
+   Un programme ouvert peut être inactif. Les choix sont conservés dans le
+   navigateur. Un nouveau profil.json est importé au premier démarrage.
+3. Lancez un test complet sans boost. Pour mesurer les effets d’une sauvegarde,
+   laissez-la tourner pendant les essais, avec et sans boost.
+4. Cliquez sur Activer le boost. Vérifiez le récapitulatif et confirmez.
+   Windows demandera la permission d’ajouter des règles de qualité de
+   service (QoS). Refuser laisse les réglages réseau intacts.
+5. Pour comparer, refaites le même test pendant la sauvegarde. Consultez
+   la latence et la gigue dans Historique. Des valeurs plus basses sont
+   préférables. Plusieurs tests aident à reconnaître un effet régulier.
+6. Cliquez sur Arrêter le boost ou attendez la fin du minuteur.
+
+Ping minimal
+
+La limite automatique vise à laisser aux logiciels cochés un budget global
+de 8 % du débit d’envoi mesuré. Ce budget passe à 4 % si le délai augmente
+d’au moins 30 ms en envoi. Il est réparti par logiciel et arrondi au palier
+inférieur disponible, entre 32 et 250 kbit/s par programme. Le minimum peut
+dépasser le budget visé sur une ligne lente. Sans test récent, le réglage
+est de 128 kbit/s par logiciel. Le plafond affiché lors de la confirmation est
+fixé pour la durée de la session.
+
+Pour le jeu sélectionné, une règle distincte demande à Windows de marquer
+les paquets UDP sortants en DSCP 46. Ce marquage peut être ignoré ou réécrit
+par le réseau. Il ne garantit aucune priorité sur Internet. Si nécessaire,
+relancez le jeu après activation pour établir de nouvelles connexions.
+La comparaison sur Cloudflare n’évalue pas la priorité appliquée au jeu.
+Comparez le ping dans le jeu sur le même serveur, dans les mêmes conditions.
+
+Sous Windows, le panneau privilégie les requêtes ICMP vers 1.1.1.1. Si la
+destination ne répond pas, il utilise une mesure HTTP sur le serveur de test.
+La source de chaque test figure dans l’historique. Une comparaison exige la
+même méthode et le même format de test. La carte Ping utilise la médiane des
+cinq dernières réponses hors transfert de test. Les points du graphique sont
+les valeurs individuelles. Les valeurs sous le graphique résument le dernier
+test terminé. Le tableau de bord ne lance pas de test de débit automatique
+à l’ouverture lorsqu’un boost est déjà actif.
+
+Le test de latence mesure le temps avant les transferts du test, puis en
+parallèle de la réception et de l’envoi. La ligne peut ne pas atteindre
+la saturation pendant un test court. Une forte hausse surtout en réception
+peut justifier une pause des téléchargements ou la gestion intelligente
+des files d’attente (SQM) sur votre routeur, si disponible. Un ping déjà
+élevé au repos peut dépendre de la distance, du Wi-Fi ou du routage.
+
+Effet attendu et limites
+
+Une application qui sature la connexion en envoi peut gêner les jeux, les
+appels ou la navigation. Le boost plafonne le débit sortant des exécutables
+sélectionnés, sur ce PC. Les synchronisations peuvent donc durer plus longtemps.
+Les règles s’appliquent aux programmes qui portent les noms affichés, même
+lorsqu’ils sont au premier plan. La limite choisie est définie pour chaque
+application. Les autres appareils et le débit contractuel ne changent pas.
+Un gain dépend du trafic et de la prise en charge des règles par Windows.
+L’état Actif indique que Windows a confirmé les règles. Il ne garantit pas
+un gain de débit ou de latence.
+
+Le boost nécessite Windows PowerShell et le module NetQos. Les stratégies
+d’entreprise, certains VPN ou des éditions de Windows peuvent limiter la
+fonction. Si Windows refuse les règles, vous pouvez toujours utiliser le test.
+Pour des problèmes de réception, essayez Ethernet, le Wi-Fi à proximité de
+la box ou la mise en pause de gros téléchargements.
+
+Arrêt et confidentialité
+
+Fermer l’onglet laisse un boost en cours jusqu’à la fin du minuteur. Pour
+le couper plus tôt, ouvrez Velox.exe et choisissez Arrêter le boost. Sans
+boost ni panneau ouvert, le service local quitte après environ trois minutes.
+Les règles temporaires Velox utilisent ActiveStore. Si une interruption
+brutale empêche leur retrait, redémarrez Windows. Il n’y a aucun lancement
+automatique au démarrage du PC. Pour désinstaller, arrêtez le boost, effacez
+l’historique si souhaité, fermez le panneau et supprimez le dossier après
+l’arrêt du programme.
+
+Détecter vérifie localement les noms des programmes en cours. Seuls les
+éléments reconnus sont indiqués au panneau local. Le bouton Changer le fond
+mémorise votre image dans ce navigateur uniquement.
+
+Le test de débit et le suivi de latence utilisent Cloudflare (1.1.1.1 et speed.cloudflare.com),
+qui reçoit notamment l’adresse IP. Les transferts utilisent des données de
+test, aucun fichier personnel. Comptez jusqu’à 2,5 Mo de charge utile pour
+le test rapide automatique et 20 Mo pour un test complet, plus les en-têtes
+réseau. Les débits sont des estimations HTTP. Elles incluent la latence du
+serveur et peuvent sous-estimer les lignes rapides. Les paramètres permettent
+de désactiver le test automatique, le suivi et les nouveaux enregistrements.
+L’historique reste dans votre navigateur local, séparé du panneau web.
+
+Informations techniques
+
+Application portable non signée. Windows peut afficher un avertissement
+d’éditeur inconnu. Ne désactivez aucune protection système. Les sources
+et les licences des composants sont incluses. Le code Windows utilise
+uniquement la bibliothèque standard Go. Le dossier site contient les
+ressources compilées de l’interface.
+
+Pour recompiler sous Windows avec Go 1.23 ou ultérieur, ouvrez un terminal
+dans le dossier Sources et exécutez la commande suivante.
+
+go build -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o Velox.exe .
+
+Le code d’interface est dans web. Pour le modifier, installez Node.js puis
+lancez npm ci et node build.mjs avant la compilation Go. Les ressources
+d’icône Windows ont été générées avec go-winres 0.3.3 à partir de winres.

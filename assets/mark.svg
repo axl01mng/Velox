@@ -1,0 +1,14 @@
+<svg viewBox="272 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" fill="none">
+  <defs>
+    <linearGradient id="beam" x1="30%" y1="0%" x2="65%" y2="100%">
+      <stop stop-color="#0819fc"/><stop offset=".46" stop-color="#0843ff"/><stop offset=".55" stop-color="#0439ff"/><stop offset="1" stop-color="#0710e4"/>
+    </linearGradient>
+    <radialGradient id="a"><stop stop-color="#162bff" stop-opacity=".85"/><stop offset="1" stop-color="#001aff" stop-opacity="0"/></radialGradient>
+    <path id="star" d="M960 31 786 469Q785 475 792 473L1174 389 794 515Q786 517 792 524L854 591 755 542Q749 539 746 546L479 990 691 542Q695 535 686 537L395 591 686 495Q694 493 689 486L598 352 724 469Q729 474 733 467Z"/>
+  </defs>
+  <ellipse cx="743" cy="511" rx="383" ry="206" transform="rotate(-46 743 511)" fill="url(#a)" opacity=".58"/>
+  <use href="#star" stroke="#0319ff" stroke-width="24" opacity=".17" stroke-linejoin="round"/>
+  <use href="#star" fill="url(#beam)" stroke="#071dff" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M745 488 935 85 770 486 1091 412 775 511 824 567 742 524 516 927 714 515 470 573 710 502 629 390 729 489Z" fill="#1156ff" opacity=".52"/>
+  <circle cx="871" cy="607" r="17" fill="#053fff" stroke="#021dff" stroke-width="5"/>
+</svg>
