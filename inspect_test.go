@@ -15,7 +15,9 @@ import (
 
 const here, here6, there, there6 = "192.168.1.20", "2a01:cb00::20", "142.250.1.1", "2a00:1450::1"
 
-// ipPacket builds headers followed by padding up to size bytes.
+var serial uint32
+
+// ipPacket builds headers, then a unique payload padded up to size bytes.
 func ipPacket(src, dst string, proto, dscp uint8, from, to uint16, size int) []byte {
 	a, b := netip.MustParseAddr(src), netip.MustParseAddr(dst)
 	var h []byte
@@ -35,7 +37,11 @@ func ipPacket(src, dst string, proto, dscp uint8, from, to uint16, size int) []b
 	}
 	h = binary.BigEndian.AppendUint16(h, from)
 	h = binary.BigEndian.AppendUint16(h, to)
-	return append(h, make([]byte, size-len(h))...)
+	h = append(h, make([]byte, size-len(h))...)
+	// Past the ports: the TCP sequence, or the start of the UDP payload.
+	serial++
+	binary.BigEndian.PutUint32(h[len(h)-size+map[bool]int{true: 20, false: 40}[a.Is4()]+map[bool]int{true: 4, false: 8}[proto == 6]:], serial)
+	return h
 }
 func frame(link uint16, ip []byte) []byte {
 	ether := []byte{8, 0}
@@ -96,10 +102,14 @@ func TestAnalyse(t *testing.T) {
 		r.packet(1, at, frame(105, ipPacket(here6, there6, 6, 34, 50001, 443, 1250)))
 		r.packet(1, at, frame(105, ipPacket(there, here, 6, 0, 443, 50002, 1250)))
 		for range 4 {
-			r.packet(1, at, frame(105, ipPacket(here, there, 6, 0, 50002, 443, 1250)))
+			p := ipPacket(here, there, 6, 0, 50002, 443, 1250)
+			r.packet(1, at, frame(105, p))
+			// Seen again lower in the stack, on the same or another adapter,
+			// once the length, TTL and checksums have been filled in.
+			p = bytes.Clone(p)
+			p[2], p[3], p[8], p[10], p[36], p[37] = 0, 0, 64, 7, 8, 9
+			r.packet(i%2, at+time.Millisecond, frame([]uint16{1, 105}[i%2], p))
 		}
-		// The same packet seen on a second adapter must not count twice.
-		r.packet(0, at, frame(1, ipPacket(here, there, 6, 0, 50002, 443, 1250)))
 		// Ignored: multicast, traffic of other machines, unknown protocols.
 		r.packet(0, at, frame(1, ipPacket(here, "224.0.0.251", 17, 0, 60000, 5353, 200)))
 		r.packet(0, at, frame(1, ipPacket("10.0.0.1", "10.0.0.2", 17, 0, 50000, 443, 200)))
@@ -130,7 +140,7 @@ func TestAnalyse(t *testing.T) {
 }
 
 func TestReadCapture(t *testing.T) {
-	each := func(int, uint16, []byte, int) {}
+	each := func(uint16, []byte, int, float64) {}
 	for _, bad := range []string{"", "not a capture file", strings.Repeat("\x00", 40)} {
 		if _, err := readCapture(strings.NewReader(bad), each); err == nil {
 			t.Errorf("accepted %q", bad)
@@ -145,7 +155,7 @@ func TestReadCapture(t *testing.T) {
 		// Every truncation must be survived, whatever the block it falls in.
 		readCapture(bytes.NewReader(full[:cut]), each)
 	}
-	readCapture(bytes.NewReader(full), func(int, uint16, []byte, int) { count++ })
+	readCapture(bytes.NewReader(full), func(uint16, []byte, int, float64) { count++ })
 	if count != 1 {
 		t.Fatal("unknown adapter accepted", count)
 	}
@@ -170,6 +180,25 @@ func TestDamagedCapture(t *testing.T) {
 			data[random.IntN(len(data))] = byte(random.Uint32())
 		}
 		analyse(bytes.NewReader(data), owners, local)
+	}
+}
+
+func TestRecent(t *testing.T) {
+	var r recent
+	for i, tc := range []struct {
+		print uint64
+		at    float64
+		want  bool
+	}{{1, 0, false}, {1, .01, true}, {2, .09, false}, {3, .15, false}, {2, .16, true}, {1, .5, false}, {1, 30, false}, {1, 2, false}} {
+		if got := r.seen(tc.print, tc.at); got != tc.want {
+			t.Errorf("%d: %v", i, got)
+		}
+	}
+	for i := range 100_000 {
+		r.seen(uint64(i)+10, 40+float64(i)/10_000)
+	}
+	if n := len(r.current) + len(r.previous); n > 2100 {
+		t.Error("memory grows with the capture", n)
 	}
 }
 

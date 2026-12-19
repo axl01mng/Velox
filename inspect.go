@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"hash/maphash"
 	"io"
 	"net"
 	"net/netip"
@@ -68,7 +69,7 @@ type captured struct {
 
 // readCapture walks the little-endian pcapng file written by pktmon. A
 // truncated last block is ignored.
-func readCapture(src io.Reader, each func(iface int, link uint16, data []byte, size int)) (seconds float64, err error) {
+func readCapture(src io.Reader, each func(link uint16, data []byte, size int, at float64)) (seconds float64, err error) {
 	r := bufio.NewReaderSize(src, 1<<16)
 	var ifaces []captured
 	first, last := -1.0, 0.0
@@ -109,7 +110,7 @@ func readCapture(src io.Reader, each func(iface int, link uint16, data []byte, s
 				first = at
 			}
 			last = max(last, at)
-			each(id, ifaces[id].link, body[20:20+n], int(binary.LittleEndian.Uint32(body[16:])))
+			each(ifaces[id].link, body[20:20+n], int(binary.LittleEndian.Uint32(body[16:])), at)
 		}
 	}
 	return max(0, last-first), nil
@@ -142,6 +143,51 @@ type packet struct {
 	proto, dscp      uint8
 	srcPort, dstPort uint16
 	size             int
+	print            uint64
+}
+
+var printSeed = maphash.MakeSeed()
+
+// fingerprint recognises one packet seen at several points of the network
+// stack. It skips what may change in between: DSCP, length, TTL, checksums.
+func fingerprint(h []byte, body int, proto uint8) uint64 {
+	var b [88]byte
+	n := copy(b[:], h)
+	clear(b[1:4])
+	if b[0]>>4 == 4 {
+		b[0] = 4
+		b[8], b[10], b[11] = 0, 0, 0
+	} else {
+		b[0], b[4], b[5], b[7] = 6, 0, 0, 0
+	}
+	sum := body + 6
+	if proto == 6 {
+		sum = body + 16
+	}
+	if sum+2 <= n {
+		b[sum], b[sum+1] = 0, 0
+	}
+	return maphash.Bytes(printSeed, b[:n])
+}
+
+// recent remembers fingerprints for 100 to 200 ms, so its size stays bounded.
+type recent struct {
+	current, previous map[uint64]struct{}
+	since             float64
+}
+
+func (r *recent) seen(print uint64, at float64) bool {
+	if gap := at - r.since; r.current == nil || gap > .1 || gap < -.1 {
+		r.previous = nil
+		if gap > 0 && gap <= .2 {
+			r.previous = r.current
+		}
+		r.current, r.since = map[uint64]struct{}{}, at
+	}
+	_, a := r.current[print]
+	_, b := r.previous[print]
+	r.current[print] = struct{}{}
+	return a || b
 }
 
 func readPacket(link uint16, p []byte, size int) (packet, bool) {
@@ -210,36 +256,34 @@ func readPacket(link uint16, p []byte, size int) (packet, bool) {
 	if (out.proto != 6 && out.proto != 17) || len(h) < body+4 || out.dst.IsMulticast() || out.dst == netip.AddrFrom4([4]byte{255, 255, 255, 255}) {
 		return none, false
 	}
+	out.print = fingerprint(h, body, out.proto)
 	out.srcPort, out.dstPort = binary.BigEndian.Uint16(h[body:]), binary.BigEndian.Uint16(h[body+2:])
 	return out, true
 }
 
-// analyse attributes packets to programs through their local ports. When a
-// packet crosses several adapters, only the busiest one counts per program.
+// analyse attributes packets to programs through their local ports. Windows
+// reports a packet once per layer or adapter it crosses: each counts once.
 func analyse(src io.Reader, owners map[portKey]string, local map[netip.Addr]bool) ([]tally, float64, error) {
-	type slot struct {
-		name  string
-		iface int
-	}
-	all := map[slot]*tally{}
-	seconds, err := readCapture(src, func(iface int, link uint16, data []byte, size int) {
+	all := map[string]*tally{}
+	var known recent
+	seconds, err := readCapture(src, func(link uint16, data []byte, size int, at float64) {
 		p, ok := readPacket(link, data, size)
 		if !ok {
 			return
 		}
 		out, in := local[p.src], local[p.dst]
-		if out == in {
+		if out == in || known.seen(p.print, at) {
 			return
 		}
 		port := p.srcPort
 		if in {
 			port = p.dstPort
 		}
-		key := slot{owners[portKey{p.proto, port}], iface}
-		t := all[key]
+		name := owners[portKey{p.proto, port}]
+		t := all[name]
 		if t == nil {
-			t = &tally{Name: key.name}
-			all[key] = t
+			t = &tally{Name: name}
+			all[name] = t
 		}
 		if in {
 			t.Down += int64(p.size)
@@ -258,15 +302,9 @@ func analyse(src io.Reader, owners map[portKey]string, local map[netip.Addr]bool
 	if err != nil {
 		return nil, 0, err
 	}
-	best := map[string]tally{}
-	for key, t := range all {
-		if b, ok := best[key.name]; !ok || t.Up+t.Down > b.Up+b.Down {
-			best[key.name] = *t
-		}
-	}
-	apps := make([]tally, 0, len(best))
-	for _, t := range best {
-		apps = append(apps, t)
+	apps := make([]tally, 0, len(all))
+	for _, t := range all {
+		apps = append(apps, *t)
 	}
 	slices.SortFunc(apps, func(a, b tally) int {
 		if c := b.Up - a.Up; c != 0 {

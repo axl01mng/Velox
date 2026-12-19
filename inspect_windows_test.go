@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"net"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -21,6 +23,7 @@ func TestWindowsCapture(t *testing.T) {
 	}
 	name := filepath.Base(self)
 	t.Logf("link: %+v", currentLink())
+	var sent atomic.Int32
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go func() {
@@ -29,21 +32,25 @@ func TestWindowsCapture(t *testing.T) {
 			return
 		}
 		defer conn.Close()
+		payload := make([]byte, 600)
 		for ctx.Err() == nil {
-			conn.Write(make([]byte, 600))
+			binary.BigEndian.PutUint32(payload[20:], uint32(sent.Add(1)))
+			conn.Write(payload)
 			time.Sleep(10 * time.Millisecond)
 		}
 	}()
 	measure := func(step string) *marking {
+		before, start := sent.Load(), time.Now()
 		found := captureTraffic(ctx)
+		rate := float64(sent.Load()-before) / time.Since(start).Seconds()
 		if found.Error != "" {
 			t.Fatalf("%s: %s", step, found.Error)
 		}
 		for _, a := range found.Apps {
 			if a.Name == name {
 				t.Logf("%s: %.1f s, %+v", step, found.Seconds, a)
-				if a.Sent[0] < 200 || a.Up < 100_000 {
-					t.Errorf("%s: missing packets", step)
+				if got := float64(a.Sent[0]) / found.Seconds; got < rate*.8 || got > rate*1.2 {
+					t.Errorf("%s: %.0f packets per second counted, %.0f sent", step, got, rate)
 				}
 				return checkMarking(found.Apps, name)
 			}
