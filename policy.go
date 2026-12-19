@@ -6,6 +6,12 @@ import (
 	"strings"
 )
 
+// decoded assigns a name to a variable. The name stays data: only a base64
+// alphabet occurs in the command.
+func decoded(variable, name string) string {
+	return "$" + variable + "=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + base64.StdEncoding.EncodeToString([]byte(name)) + "')); "
+}
+
 // Only validated application names or indices and checked rates reach these policies.
 // Only administrator-approved per-session rules in ActiveStore are affected.
 func scripts(c settings, id string) (add, remove string) {
@@ -20,6 +26,11 @@ func scripts(c settings, id string) (add, remove string) {
 		names = append(names, "'"+name+"'")
 		add += fmt.Sprintf("New-NetQosPolicy -Name '%s' -PolicyStore ActiveStore -NetworkProfile All -AppPathNameMatchCondition '%s' -ThrottleRateActionBitsPerSecond %d -Confirm:$false -ErrorAction Stop | Out-Null; ", name, catalog.Apps[i][1], c.Rate*1000)
 	}
+	for i, exe := range c.Extra {
+		name := fmt.Sprintf("Velox-%s-extra-%d", id, i)
+		names = append(names, "'"+name+"'")
+		add += decoded("app", exe) + fmt.Sprintf("New-NetQosPolicy -Name '%s' -PolicyStore ActiveStore -NetworkProfile All -AppPathNameMatchCondition $app -ThrottleRateActionBitsPerSecond %d -Confirm:$false -ErrorAction Stop | Out-Null; ", name, c.Rate*1000)
+	}
 	// Only UDP traffic of the selected game gets an expedited-forwarding
 	// DSCP value. Never change all traffic, a router, or another policy.
 	if c.Game > 0 {
@@ -30,9 +41,7 @@ func scripts(c settings, id string) (add, remove string) {
 		}
 	}
 	if c.Focus != "" {
-		// The target stays data; only a base64 alphabet occurs in the command.
-		encoded := base64.StdEncoding.EncodeToString([]byte(c.Focus))
-		add += "$target=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + encoded + "')); "
+		add += decoded("target", c.Focus)
 		for _, rule := range []struct {
 			proto string
 			dscp  int

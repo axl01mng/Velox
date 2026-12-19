@@ -129,10 +129,19 @@ func scanKnown() (detection, error) {
 
 func main() {
 	if len(os.Args) > 1 {
-		if len(os.Args) == 4 && os.Args[1] == "--session" {
-			port, err := strconv.Atoi(os.Args[2])
-			if err == nil {
-				dialWorker(port, os.Args[3], powershell)
+		if len(os.Args) != 4 {
+			return
+		}
+		port, err := strconv.Atoi(os.Args[2])
+		if err != nil {
+			return
+		}
+		switch os.Args[1] {
+		case "--session":
+			dialWorker(port, os.Args[3], powershell)
+		case "--inspect":
+			if conn := dialParent(port, os.Args[3]); conn != nil {
+				inspector(conn, os.Args[3], captureTraffic)
 			}
 		}
 		return
@@ -146,9 +155,12 @@ func main() {
 	if err != nil {
 		return
 	}
-	s := &session{scan: scanKnown, list: listApps, probe: echoPing, launch: func(port int, nonce string) bool {
-		return open("runas", file, fmt.Sprintf("--session %d %s", port, nonce))
-	}}
+	elevated := func(mode string) func(int, string) bool {
+		return func(port int, nonce string) bool {
+			return open("runas", file, fmt.Sprintf("%s %d %s", mode, port, nonce))
+		}
+	}
+	s := &session{scan: scanKnown, list: listApps, probe: echoPing, link: currentLink, launch: elevated("--session"), inspect: elevated("--inspect")}
 	if b, err := os.ReadFile(filepath.Join(filepath.Dir(file), "profil.json")); err == nil && len(b) < 1024 {
 		var config settings
 		if json.Unmarshal(b, &config) == nil && config.valid() && config.Focus == "" {

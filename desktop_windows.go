@@ -108,6 +108,8 @@ func runDesktop(s *session) error {
 	if err = os.MkdirAll(profile, 0700); err != nil {
 		return err
 	}
+	pending := filepath.Join(base, "Velox", "rapport.json")
+	s.restoreReport(pending)
 	width, height := windowSize()
 	messages := windows.DefaultMessages()
 	messages.InstallationRequired = "Velox utilise Microsoft Edge WebView2 pour afficher sa fenêtre. Cliquez sur OK pour télécharger et installer ce composant Microsoft."
@@ -136,6 +138,7 @@ func runDesktop(s *session) error {
 	})
 	// Closing a window terminates the rules, minimising it does not.
 	s.stop()
+	s.keepReport(pending)
 	if d.Status().Error == "cleanup" {
 		warn("Le retrait des règles réseau n’a pas pu être confirmé. Redémarrez Windows si une limite persiste.")
 	}

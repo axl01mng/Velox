@@ -60,6 +60,28 @@ Nouveautés du tableau de bord
   La réduction des mouvements demandée par Windows est toujours respectée
   si WebView2 la signale. Les indications de progression restent lisibles.
 
+Comprendre votre connexion
+
+• Le bilan d’un test complet donne une note de A à F selon la hausse du ping
+  pendant les transferts. A correspond à moins de 15 ms, F à 250 ms ou plus.
+  Sans certitude, Velox n’affiche pas de bonne note. Copier permet d’envoyer
+  le bilan à un ami ou à votre fournisseur d’accès.
+• Pendant un boost ou un Focus, Velox mesure la latence chaque seconde, même
+  si la fenêtre est réduite. Le rapport s’affiche à la fin d’une session d’au
+  moins une minute. Historique puis Sessions permet de relire les 20 derniers
+  rapports, de les effacer ou de désactiver cette mesure.
+• Analyser le trafic, dans Optimisation et Focus, montre pendant 10 secondes
+  quels programmes envoient et reçoivent des données. Windows demande votre
+  autorisation. Limiter ajoute un programme à votre boost sans l’activer.
+  Vous pouvez aussi choisir Autres programmes dans Optimisation, jusqu’à
+  quatre. Les composants de Windows ne peuvent pas être limités.
+• Pendant un Focus, la même analyse vérifie que Windows marque les paquets de
+  l’application prioritaire. Marquage confirmé ne garantit pas que votre box
+  en tienne compte.
+• Historique puis Comparer mesure l’effet du boost : sans, deux fois avec,
+  puis sans. Lancez d’abord l’envoi qui vous gêne et laissez-le tourner.
+  Comptez une minute et demie et une seule autorisation de Windows.
+
 Mode Focus
 
 1. Lancez Velox.exe. Ouvrez le programme à privilégier.
@@ -166,6 +188,10 @@ brutale empêche leur retrait, redémarrez Windows. Il n’y a aucun lancement
 automatique au démarrage du PC. Pour désinstaller, arrêtez le boost, effacez
 l’historique si souhaité, fermez le panneau et supprimez le dossier après
 l’arrêt du programme.
+
+Analyser le trafic utilise pktmon, un outil de Windows. Velox lit seulement
+le début de chaque paquet, sur ce PC, puis supprime la capture. Le contenu
+n’est ni conservé ni envoyé.
 
 Détecter vérifie localement les noms des programmes en cours. Seuls les
 éléments reconnus sont indiqués au panneau local. Le bouton Changer le fond

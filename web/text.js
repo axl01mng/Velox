@@ -1,0 +1,12 @@
+// Pure formatting helpers, shared by the interface and the tests.
+export const fmt=(n,d=1)=>n==null?'—':Intl.NumberFormat('fr-FR',{maximumFractionDigits:d}).format(n);
+export const time=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+export const clock=t=>time(t).slice(0,5);
+export const day=t=>new Date(t).toLocaleDateString('fr-FR');
+// Program names come from Windows and can hold any character.
+export const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+export const speed=kbps=>kbps<1000?fmt(kbps,0)+' kbit/s':fmt(kbps/1000)+' Mbit/s';
+export function lasting(ms){
+  const s=Math.round(ms/1000),m=Math.round(s/60);
+  return s<60?s+' s':m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'');
+}

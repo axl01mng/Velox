@@ -71,6 +71,14 @@ func focusName(name string) bool {
 	return true
 }
 
+// limitName accepts the programs that may be throttled without harming
+// Windows or Velox itself, whose window and tests run in WebView2.
+func limitName(name string) bool {
+	return focusName(name) && !strings.EqualFold(name, "msedgewebview2.exe")
+}
+
+const maxExtra = 4
+
 type focusPlan struct {
 	Preset  int  `json:"preset"`
 	Minutes int  `json:"minutes"`
@@ -89,13 +97,26 @@ type settings struct {
 	Game     int    `json:"game,omitempty"`
 	Auto     bool   `json:"auto,omitempty"`
 	Focus    string `json:"focus,omitempty"`
+	// Programs outside the catalog that the user chose to limit.
+	Extra []string `json:"extra,omitempty"`
+}
+
+// target names what the session favours, for its report.
+func (s settings) target() string {
+	if s.Focus != "" {
+		return s.Focus
+	}
+	if s.Game > 0 {
+		return catalog.Games[s.Game][0]
+	}
+	return ""
 }
 
 func (s settings) valid() bool {
 	if s.Focus != "" && (s.Game != 0 || !focusName(s.Focus)) {
 		return false
 	}
-	if s.Profile < 0 || s.Profile > 2 || !slices.Contains([]int{32, 64, 128, 250, 500, 1000, 2000, 5000, 10000}, s.Rate) || !slices.Contains([]int{15, 30, 60, 120, 240}, s.Duration) || (len(s.Apps) == 0 && s.Game == 0 && s.Focus == "") || s.Game < 0 || s.Game >= len(catalog.Games) || (s.Game != 0 && s.Profile != 0) || len(s.Apps) > len(catalog.Apps) {
+	if s.Profile < 0 || s.Profile > 2 || !slices.Contains([]int{32, 64, 128, 250, 500, 1000, 2000, 5000, 10000}, s.Rate) || !slices.Contains([]int{15, 30, 60, 120, 240}, s.Duration) || (len(s.Apps) == 0 && len(s.Extra) == 0 && s.Game == 0 && s.Focus == "") || s.Game < 0 || s.Game >= len(catalog.Games) || (s.Game != 0 && s.Profile != 0) || len(s.Apps) > len(catalog.Apps) {
 		return false
 	}
 	seen := map[int]bool{}
@@ -104,6 +125,17 @@ func (s settings) valid() bool {
 			return false
 		}
 		seen[i] = true
+	}
+	if len(s.Extra) > maxExtra {
+		return false
+	}
+	for i, name := range s.Extra {
+		same := func(other string) bool { return strings.EqualFold(name, other) }
+		if !limitName(name) || same(s.Focus) || slices.ContainsFunc(s.Extra[:i], same) ||
+			slices.ContainsFunc(catalog.Apps, func(app [4]string) bool { return same(app[1]) }) ||
+			(s.Game > 0 && slices.ContainsFunc(catalog.Games[s.Game][1:], same)) {
+			return false
+		}
 	}
 	return true
 }
@@ -176,7 +208,7 @@ func parseConfig(r *http.Request) settings {
 	return s
 }
 func parseBody(w http.ResponseWriter, r *http.Request) (s settings, ok bool) {
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&s); err != nil || !s.valid() {
 		http.Error(w, "Réglages refusés", 400)

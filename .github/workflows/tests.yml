@@ -1,0 +1,80 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Code et interface
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.27.5'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Tester et compiler
+        run: |
+          npm ci --no-fund --no-audit
+          npm test
+          test -z "$(gofmt -l .)"
+          GOOS=windows GOARCH=amd64 go vet -tags desktop,production -buildvcs=false ./...
+          npm run windows
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: velox-test
+          path: |
+            dist/Velox.exe
+            site/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Contrôler l’interface à toutes les tailles
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pw"
+          "$RUNNER_TEMP/pw/bin/pip" install -q playwright==1.66.1
+          "$RUNNER_TEMP/pw/bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/pw/bin/python" tests/layout.py run
+          "$RUNNER_TEMP/pw/bin/python" tests/layout.py guided
+
+  windows:
+    name: Fenêtre, capture et marquage sous Windows
+    needs: linux
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.27.5'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: velox-test
+      # Applique de vraies règles QoS sur cette machine jetable et vérifie que
+      # Windows marque les paquets, puis qu’elles sont retirées.
+      - name: Tester les outils réseau de Windows
+        env:
+          VELOX_WINDOWS: '1'
+        run: go test -buildvcs=false -count=1 -v ./...
+      - name: Tester la fenêtre
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $env:SHA256 = (Get-FileHash dist/Velox.exe -Algorithm SHA256).Hash.ToLower()
+          ./tests/windows-smoke.ps1

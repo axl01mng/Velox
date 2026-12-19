@@ -1,6 +1,6 @@
 import {reveal} from './motion.js';
-export const fmt=(n,d=1)=>n==null?'—':Intl.NumberFormat('fr-FR',{maximumFractionDigits:d}).format(n);
-export const time=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+import {fmt,time} from './text.js';
+export {fmt,time};
 const pathOf=points=>points.reduce((s,[x,y],i)=>{
   if(i===0)return 'M'+x+','+y;
   const [a,b]=points[i-1],m=(x-a)*.4;

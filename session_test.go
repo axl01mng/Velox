@@ -15,7 +15,7 @@ func mockSession(run executor) *session {
 	return &session{launch: func(port int, nonce string) bool { go dialWorker(port, nonce, run); return true }}
 }
 
-var cfg = settings{1, 1000, 120, []int{1, 2}, 0, false, ""}
+var cfg = settings{1, 1000, 120, []int{1, 2}, 0, false, "", nil}
 
 func TestSession(t *testing.T) {
 	var count atomic.Int32
@@ -89,7 +89,7 @@ func TestDisconnect(t *testing.T) {
 	}
 }
 func TestInputs(t *testing.T) {
-	for _, c := range []settings{{0, 42, 60, []int{1}, 0, false, ""}, {0, 500, 0, []int{1}, 0, false, ""}, {0, 500, 30, []int{9}, 0, false, ""}, {0, 500, 30, []int{1, 1}, 0, false, ""}, {0, 500, 30, []int{}, 0, false, ""}, {-1, 500, 60, []int{0}, 0, false, ""}} {
+	for _, c := range []settings{{0, 42, 60, []int{1}, 0, false, "", nil}, {0, 500, 0, []int{1}, 0, false, "", nil}, {0, 500, 30, []int{9}, 0, false, "", nil}, {0, 500, 30, []int{1, 1}, 0, false, "", nil}, {0, 500, 30, []int{}, 0, false, "", nil}, {-1, 500, 60, []int{0}, 0, false, "", nil}} {
 		if c.valid() {
 			t.Error("invalid allowed")
 		}

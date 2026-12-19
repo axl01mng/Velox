@@ -16,7 +16,7 @@ Velox s’ouvre dans sa propre fenêtre, avec une icône dans la barre des tâch
 2. Choisissez **Lancer un test**. Le bilan compare le ping au repos, en réception et en envoi.
 3. Dans **Focus**, sélectionnez une application ouverte. Choisissez une durée et vérifiez les programmes dont vous souhaitez limiter les envois.
 4. Cliquez sur **Activer le Focus** puis validez la demande de Windows. Pour arrêter la session, cliquez sur **Arrêter le Focus** ou quittez complètement l’application ciblée.
-5. Pour vérifier le résultat, comparez deux tests complets dans les mêmes conditions, avec et sans priorité. Pour un jeu, contrôlez également son propre indicateur de latence sur le même serveur.
+5. Pour mesurer l’effet d’un boost, ouvrez **Historique → Comparer**. Pour un jeu, contrôlez également son propre indicateur de latence sur le même serveur.
 
 **Réduire la fenêtre** laisse le Focus actif. **Fermer la fenêtre** demande confirmation si une priorité est active, puis arrête la session. Les touches Ctrl + 1 à 4 ouvrent les différentes vues. Ctrl + virgule ouvre les paramètres.
 
@@ -29,6 +29,14 @@ Pour passer de la version 1.3 à la version 1.4, arrêtez le boost, fermez les a
 Le profil **Ping minimal** peut diminuer les pics de latence quand des envois concurrents saturent la ligne. Le gain dépend du trafic et de la prise en charge des règles de qualité de service par le réseau. Velox ne garantit aucune baisse de ping.
 
 Le [guide Windows](LISEZ-MOI.txt) détaille les profils, les limites, le mode de réduction des animations et le retrait des règles.
+
+## Comprendre sa connexion
+
+- **Note de A à F.** Le bilan d’un test complet note la hausse du ping pendant les transferts : A sous 15 ms, B sous 30, C sous 60, D sous 120, E sous 250, F au-delà. Un test trop court pour conclure ne reçoit pas de bonne note. **Copier** place le bilan dans le presse-papiers.
+- **Conseils adaptés.** Les conseils tiennent compte du type de connexion indiqué par Windows : Wi-Fi, Ethernet, réseau mobile ou VPN.
+- **Rapport de session.** Pendant un boost ou un Focus, Velox mesure la latence une fois par seconde, même fenêtre réduite. À la fin, le rapport donne la médiane, les pics, les pertes et le pire moment. Retrouvez les 20 derniers dans **Historique → Sessions**, où vous pouvez aussi désactiver cette mesure.
+- **Analyser le trafic.** Depuis **Optimisation** ou **Focus**, Velox observe la connexion pendant 10 secondes et montre quels programmes envoient des données. Vous pouvez limiter ceux qui gênent, jusqu’à quatre en plus des services reconnus. Pendant un Focus, l’analyse vérifie aussi que Windows marque les paquets de l’application prioritaire.
+- **Comparatif guidé.** Velox mesure la latence sans boost, deux fois avec, puis sans. Il annonce un gain seulement si l’écart dépasse les variations normales de la connexion. Lancez d’abord l’envoi qui vous gêne d’habitude.
 
 ## Mises à jour et provenance
 
@@ -61,13 +69,17 @@ Le fichier `dist/Velox.exe` contient l’interface et ses ressources. Vous pouve
 - `npm run build` génère le dossier `site/` intégré par Go. Lancez cette commande avant tout appel direct à `go test` ou à `go build`.
 - `npm test` reconstruit l’interface et lance les tests JavaScript et Go. Les tests simulent les opérations privilégiées et les réponses ICMP.
 - Après la compilation, `python tests/layout.py` contrôle la visibilité des commandes et la pagination avec Playwright pour Python et Chromium. Le test simule la fenêtre Windows.
+- `python tests/layout.py guided` contrôle le comparatif guidé avec une horloge simulée.
+- `npm run release -- 1.7.0` prépare une version : numéro, ressources Windows, documentation et binaire de référence compilé avec la version de Go du workflow. Cette commande ne commite et ne publie rien.
 - `npm run windows` reconstruit l’interface et compile l’exécutable x64. Les ressources d’icône et de manifeste sont incluses dans `rsrc_windows_amd64.syso`. Après modification de `winres/`, régénérez ce fichier avec `go-winres make --arch amd64` (version 0.3.3).
 
 ## Fonctionnement et confidentialité
 
 La fenêtre Windows charge les ressources intégrées au fichier exécutable. Wails assure la communication entre l’interface et le code Go sans ouvrir de serveur web local. Velox demande une élévation de privilèges pour appliquer les règles temporaires de Windows PowerShell et NetQos. Après un arrêt brutal, redémarrez Windows si une règle reste active.
 
-Les mesures utilisent Cloudflare. Windows tente un ping ICMP vers `1.1.1.1` et peut utiliser une requête HTTP vers `speed.cloudflare.com` si nécessaire. Cloudflare reçoit l’adresse IP du client. Le test complet maintient quatre transferts pendant environ trois secondes par sens. Il utilise jusqu’à 270 Mo de données utiles selon le débit. Sur une connexion au volume limité, activez **Limiter les données** dans les paramètres pour rester sous 20 Mo. L’historique et les réglages restent dans le profil WebView2 de Velox sous `%LOCALAPPDATA%\Velox\WebView2`. Les noms des applications ouvertes sont traités sur le PC.
+L’analyse du trafic demande une autorisation distincte. Elle utilise `pktmon`, intégré à Windows 10 version 2004 et à Windows 11. Velox lit les 128 premiers octets de chaque paquet pour compter les données par programme, puis supprime la capture. Seuls les noms des programmes et leurs débits sont transmis à la fenêtre. Rien n’est envoyé sur Internet.
+
+Les mesures utilisent Cloudflare. Windows tente un ping ICMP vers `1.1.1.1` et peut utiliser une requête HTTP vers `speed.cloudflare.com` si nécessaire. Cloudflare reçoit l’adresse IP du client. Le test complet maintient quatre transferts pendant environ trois secondes par sens. Il utilise jusqu’à 270 Mo de données utiles selon le débit. Sur une connexion au volume limité, activez **Limiter les données** dans les paramètres pour rester sous 20 Mo. Pendant une session, Velox envoie aussi un ping par seconde à `1.1.1.1`, sauf si vous désactivez cette mesure. Si la fenêtre est fermée pendant une session, son rapport attend dans `%LOCALAPPDATA%\Velox\rapport.json` jusqu’au lancement suivant. L’historique, les rapports et les réglages restent dans le profil WebView2 de Velox sous `%LOCALAPPDATA%\Velox\WebView2`. Les noms des applications ouvertes sont traités sur le PC.
 
 ## Repères dans le dépôt
 
@@ -78,9 +90,12 @@ Les mesures utilisent Cloudflare. Windows tente un ping ICMP vers `1.1.1.1` et p
 | `main_windows.go`, `ping_windows.go` | Lancement, détection des applications et ping ICMP |
 | `desktop.go`, `desktop_windows.go` | Fenêtre Windows, dialogue de sauvegarde et commandes Wails |
 | `policy.go`, `session.go`, `common.go` | Validation, règles réseau et sessions |
+| `monitor.go`, `link.go` | Rapport de session et type de connexion |
+| `inspect.go`, `inspect_windows.go` | Analyse du trafic et vérification du marquage |
 | `update.go`, `update_windows.go`, `replace.go` | Détection des versions, téléchargement et remplacement avec sauvegarde |
 | `provenance.go`, `signing/` | Validation de la signature et racines publiques Sigstore |
 | `preview.go` | Aperçu hors Windows sans accès aux processus locaux |
-| `tests/`, `*_test.go` | Tests automatisés |
+| `tests/`, `*_test.go` | Tests automatisés, lancés à chaque envoi sur `main` |
+| `tools/release.mjs` | Préparation d’une version |
 
 Sur Linux ou macOS, après `npm run build`, la commande `go run .` démarre l’aperçu web sur le port 3000 de toutes les interfaces réseau. Utilisez un réseau de confiance. Pour proposer les téléchargements personnalisés, le serveur d’aperçu attend une archive de distribution `../release/base.zip` contenant le dossier `Velox/` sans profil utilisateur. Cette archive est facultative pour tester le panneau ou compiler la version Windows.

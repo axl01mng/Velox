@@ -7,7 +7,8 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "npm run build && node --test tests/*.test.js && go test -buildvcs=false ./...",
-    "windows": "node build.mjs --windows"
+    "windows": "node build.mjs --windows",
+    "release": "node tools/release.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

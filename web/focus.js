@@ -1,6 +1,7 @@
 import {appear,pop} from './motion.js';
 import {apps,games} from '../assets/catalog.json';
 import {cap} from './latency.js';
+import {esc} from './text.js';
 
 const $=q=>document.querySelector(q);
 const presets=[
@@ -36,12 +37,15 @@ export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,n
     names=presets.map(p=>p[1]);
   }
   function options(){
-    const {last}=getState();
-    const competing=limit.checked?apps.map((_,i)=>i).filter(i=>!same(selected,apps[i][1])&&names.some(n=>same(n,apps[i][1]))):[];
+    const {last,extra}=getState();
+    const open=name=>!same(selected,name)&&names.some(n=>same(n,name));
+    const competing=limit.checked?apps.map((_,i)=>i).filter(i=>open(apps[i][1])):[];
+    const others=limit.checked?extra.filter(open):[];
     const valid=last&&Date.now()-last.t<600000;
-    const rate=valid?cap(last.up,competing.length,last.loadedUp,last.ping):128;
-    return {profile:0,apps:competing,duration:+duration.value,rate,auto:true,focus:selected};
+    const rate=valid?cap(last.up,competing.length+others.length,last.loadedUp,last.ping):128;
+    return {profile:0,apps:competing,duration:+duration.value,rate,auto:true,focus:selected,...(others.length?{extra:others}:{})};
   }
+  const limitedIn=c=>[...c.apps.map(i=>apps[i][0]),...(c.extra||[]).map(n=>n.replace(/\.exe$/i,''))].join(', ');
   // Measure the space left by the search, filters and page controls.
   // Keep the selected or keyboard-focused app visible through a resize.
   const pager=$('#focusPager'),prev=pager.firstElementChild,next=pager.lastElementChild;
@@ -117,7 +121,7 @@ export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,n
     $('#focusMessage').textContent=busy||error?'':count+(native?' programme':' suggestion')+(count>1?'s':'')+(desktop?'':native?' dans cette session.':' · La détection se fait sous Windows.');
   }
   function paint(){
-    const {active,changing,focus}=getState();
+    const {active,changing,focus,marking}=getState();
     const c=focus||options(),name=c.focus;
     const summary=$('#focusSummary');
     if(!summary.childElementCount)summary.innerHTML=symbol('Crosshair','#68a5ff')+'<div><b></b><small></small></div>';
@@ -125,15 +129,15 @@ export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,n
     state.textContent=changing?'En cours…':focus?'Actif':active?'Boost actif':busy?'Recherche…':!name?'Sélection':native?'À confirmer':'Prêt à exporter';
     state.classList.toggle('ready',!!name&&!busy&&!changing&&(!active||!!focus));
     summary.querySelector('b').textContent=name?targetName(name):native?'Aucune application choisie':'Choisir sur mon PC';
-    summary.querySelector('small').textContent=focus?'Focus actif · TCP et UDP':name?'Trafic TCP et UDP · '+name:'Règles de priorité Windows';
+    summary.querySelector('small').textContent=focus?'Focus actif · '+(marking?{ok:'Marquage confirmé',partial:'Marquage partiel',none:'Marquage absent',unknown:'Marquage non vérifié'}[marking.state]:'TCP et UDP'):name?'Trafic TCP et UDP · '+name:'Règles de priorité Windows';
     summary.title=name;
-    if(focus){duration.value=c.duration;limit.checked=c.apps.length>0}
+    if(focus){duration.value=c.duration;limit.checked=!!limitedIn(c)}
     duration.disabled=limit.disabled=active||changing;
     search.disabled=active||changing||busy;
     $('#refreshFocus').disabled=active||changing||busy;
     $('#refreshFocus').setAttribute('aria-busy',busy);
     filters.forEach(el=>el.disabled=active||changing||busy);
-    $('#focusLimitInfo').textContent=!limit.checked?'Aucune autre application ne sera limitée.':!native?'Velox proposera de plafonner les envois des logiciels reconnus ouverts sur votre PC.':c.apps.length?mb(c.rate)+' par application · '+c.apps.map(i=>apps[i][0]).join(', '):'Aucun logiciel de synchronisation ou de partage compatible détecté en concurrence.';
+    $('#focusLimitInfo').textContent=!limit.checked?'Aucune autre application ne sera limitée.':!native?'Velox proposera de plafonner les envois des logiciels reconnus ouverts sur votre PC.':limitedIn(c)?mb(c.rate)+' par application · '+limitedIn(c):'Aucun logiciel de synchronisation ou de partage compatible détecté en concurrence.';
     $('#focusLimitInfo').title=$('#focusLimitInfo').textContent;
     const buttons=$('#focusButtons');
     if(native){
@@ -187,7 +191,7 @@ export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,n
     const {active,changing}=getState();
     if(!native||busy||active||changing||!names.includes(selected)||!selected)return;
     const c=options();
-    const detail=c.apps.length?'Envois limités à '+mb(c.rate)+' chacun · '+c.apps.map(i=>apps[i][0]).join(', '):'Aucun autre programme limité.';
+    const detail=limitedIn(c)?'Envois limités à '+mb(c.rate)+' chacun · '+esc(limitedIn(c)):'Aucun autre programme limité.';
     modal('Activer le Focus ?', '<div class="summary">'+symbol('Crosshair','#72a4ff')+'<div><b id="confirmTarget"></b><small>TCP et UDP · '+minutes(c.duration)+'</small></div></div><p>'+detail+'</p><p>Windows demandera votre autorisation. La priorité dépend du réseau. Les règles seront retirées à la fermeture du programme, à l’arrêt du Focus ou à la fin du minuteur.</p>',btn('close','Annuler')+btn('apply','Activer maintenant','ShieldCheck','primary'));
     $('#confirmTarget').textContent=selected;propose(c);
   }

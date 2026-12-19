@@ -29,6 +29,13 @@ type session struct {
 	socket  net.Conn
 	closing bool
 	launch  func(int, string) bool
+	// The fields below are protected by the session lock.
+	tracker    *tracker
+	untracked  bool
+	report     *sessionReport
+	inspecting bool
+	inspect    func(int, string) bool
+	link       func() linkInfo
 }
 type message struct {
 	Token string
@@ -169,6 +176,7 @@ func (s *session) start(c settings) string {
 	}
 	until := time.Now().Add(time.Duration(c.Duration) * time.Minute)
 	s.state = result{Active: true, Until: until.UnixMilli(), Config: c}
+	s.track(c.target())
 	go func() {
 		conn.SetReadDeadline(until.Add(100 * time.Second))
 		var msg message
@@ -179,6 +187,7 @@ func (s *session) start(c settings) string {
 			return
 		}
 		s.socket = nil
+		s.untrack()
 		conn.Close()
 		if s.state.Config.Focus != "" {
 			s.state.Config = settings{}
@@ -221,6 +230,7 @@ func (s *session) stopIf(expected net.Conn) {
 			s.state.Error = "cleanup"
 			conn.Close()
 			s.socket = nil
+			s.untrack()
 			s.Unlock()
 			return
 		}
@@ -273,11 +283,17 @@ func (s *session) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(reply)
 }
 func dialWorker(port int, token string, run executor) {
-	if port < 1024 || port > 65535 || len(token) != 64 {
-		return
-	}
-	conn, err := net.DialTimeout("tcp4", fmt.Sprintf("127.0.0.1:%d", port), 6*time.Second)
-	if err == nil {
+	if conn := dialParent(port, token); conn != nil {
 		worker(conn, token, run)
 	}
+}
+func dialParent(port int, token string) net.Conn {
+	if port < 1024 || port > 65535 || len(token) != 64 {
+		return nil
+	}
+	conn, err := net.DialTimeout("tcp4", fmt.Sprintf("127.0.0.1:%d", port), 6*time.Second)
+	if err != nil {
+		return nil
+	}
+	return conn
 }
