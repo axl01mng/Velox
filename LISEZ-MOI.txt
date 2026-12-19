@@ -1,4 +1,4 @@
-VELOX 1.5.0   |   Windows 10 et 11, 64 bits (x64)
+VELOX 1.6.0   |   Windows 10 et 11, 64 bits (x64)
 
 Démarrage
 
@@ -11,7 +11,8 @@ Démarrage
    Relancer le fichier ramène la fenêtre existante au premier plan.
 
 Depuis les versions 1.4.x, arrêtez la session en cours, quittez Velox et
-remplacez Velox.exe par la nouvelle version.
+remplacez Velox.exe par la nouvelle version. Depuis la 1.5.0, utilisez
+Version et mises à jour dans les paramètres.
 
 Depuis la version 1.3, arrêtez le boost, fermez les anciens onglets et
 attendez environ trois minutes que l’ancien service local se termine.
@@ -43,6 +44,10 @@ Nouveautés du tableau de bord
   Un zoom très élevé peut rétablir le défilement de la fenêtre.
 • Les trois segments du test suivent les mesures de latence, de réception
   et d’envoi. Une phase peut finir plus tôt sur une connexion lente.
+• Le test complet garde quatre transferts actifs environ trois secondes par
+  sens pour mieux charger les lignes rapides. Le bilan vous prévient si les
+  transferts étaient trop courts pour conclure. Un test complet enregistré
+  avant la 1.6.0 se compare seulement à un test avec Limiter les données.
 • Ouvrez le bilan en cliquant sur Dernier test ou sur les chiffres sous
   la courbe. Le bilan conserve les valeurs du test terminé, même si le
   suivi en direct continue. Les animations ne modifient aucune mesure.
