@@ -77,6 +77,7 @@ jobs:
         run: go test -buildvcs=false -count=1 -v ./...
       - name: Tester la fenêtre
         if: ${{ !cancelled() }}
+        timeout-minutes: 5
         shell: pwsh
         run: |
           $env:SHA256 = (Get-FileHash dist/Velox.exe -Algorithm SHA256).Hash.ToLower()

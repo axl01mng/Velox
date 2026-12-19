@@ -75,7 +75,8 @@ Test-VeloxWindow $first
 $data = Join-Path $env:LOCALAPPDATA 'Velox'
 New-Item -ItemType Directory -Force -Path $data | Out-Null
 Set-Content -LiteralPath (Join-Path $data 'langue.txt') -Value 'fr' -Encoding ascii -NoNewline
+Test-HiddenStart
+# Last: it leaves a copy marked as downloaded, and Windows would ask before
+# opening it again.
 Set-Content -LiteralPath (Join-Path $root 'focus.json') -Value '{"preset":0,"minutes":30,"limit":true}' -Encoding ascii
 Test-VeloxWindow 'Mode Focus'
-Remove-Item -LiteralPath (Join-Path $root 'focus.json')
-Test-HiddenStart
