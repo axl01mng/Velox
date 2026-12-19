@@ -326,6 +326,8 @@
   .desktop #modal{padding:10px 14px}
   .desktop #modal .dialogBody{margin-top:4px}
   .desktop #modal .dialogBody:has(#pref-auto) :is(small,p){font-size:11.5px;line-height:1.2;margin-top:2px}
+  /* Five switches leave one free cell in the two-column grid. */
+  .desktop #modal .dialogBody:has(#pref-auto)>.localImage{grid-column:auto;gap:8px;margin:0}
   .desktop #modal .localImage .btn{height:30px}
   .desktop #modal .switchRow{padding-block:5px}
   .desktop #modal .actions{margin-top:5px}

@@ -67,7 +67,7 @@ Le fichier `dist/Velox.exe` contient l’interface et ses ressources. Vous pouve
 
 La fenêtre Windows charge les ressources intégrées au fichier exécutable. Wails assure la communication entre l’interface et le code Go sans ouvrir de serveur web local. Velox demande une élévation de privilèges pour appliquer les règles temporaires de Windows PowerShell et NetQos. Après un arrêt brutal, redémarrez Windows si une règle reste active.
 
-Les mesures utilisent Cloudflare. Windows tente un ping ICMP vers `1.1.1.1` et peut utiliser une requête HTTP vers `speed.cloudflare.com` si nécessaire. Cloudflare reçoit l’adresse IP du client. Le test complet utilise jusqu’à 20 Mo de données utiles. L’historique et les réglages restent dans le profil WebView2 de Velox sous `%LOCALAPPDATA%\Velox\WebView2`. Les noms des applications ouvertes sont traités sur le PC.
+Les mesures utilisent Cloudflare. Windows tente un ping ICMP vers `1.1.1.1` et peut utiliser une requête HTTP vers `speed.cloudflare.com` si nécessaire. Cloudflare reçoit l’adresse IP du client. Le test complet maintient quatre transferts pendant environ trois secondes par sens. Il utilise jusqu’à 270 Mo de données utiles selon le débit. Sur une connexion au volume limité, activez **Limiter les données** dans les paramètres pour rester sous 20 Mo. L’historique et les réglages restent dans le profil WebView2 de Velox sous `%LOCALAPPDATA%\Velox\WebView2`. Les noms des applications ouvertes sont traités sur le PC.
 
 ## Repères dans le dépôt
 

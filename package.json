@@ -6,7 +6,7 @@
   "description": "Tableau de bord réseau pour Windows",
   "scripts": {
     "build": "node build.mjs",
-    "test": "npm run build && node --test tests/latency.test.js && go test -buildvcs=false ./...",
+    "test": "npm run build && node --test tests/*.test.js && go test -buildvcs=false ./...",
     "windows": "node build.mjs --windows"
   },
   "dependencies": {

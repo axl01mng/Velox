@@ -169,8 +169,9 @@ mémorise votre image dans les données locales de Velox.
 Le test de débit et le suivi de latence utilisent Cloudflare (1.1.1.1 et speed.cloudflare.com),
 qui reçoit notamment l’adresse IP. Les transferts utilisent des données de
 test, aucun fichier personnel. Comptez jusqu’à 2,5 Mo de charge utile pour
-le test rapide automatique et 20 Mo pour un test complet, plus les en-têtes
-réseau. Les débits sont des estimations HTTP. Elles incluent la latence du
+le test rapide automatique et 270 Mo pour un test complet, selon le débit,
+plus les en-têtes réseau. Dans Paramètres, Limiter les données ramène le
+test complet à 20 Mo, avec un résultat moins fiable sur une ligne rapide. Les débits sont des estimations HTTP. Elles incluent la latence du
 serveur et peuvent sous-estimer les lignes rapides. Les paramètres permettent
 de désactiver le test automatique, le suivi et les nouveaux enregistrements.
 Les préférences et l’historique restent sur le PC dans le profil

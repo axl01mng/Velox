@@ -6,7 +6,7 @@ import {makePing} from './ping.js';
 import {cap,advice} from './latency.js';
 import {apps,games} from '../assets/catalog.json';
 import {LayoutDashboard, SlidersHorizontal, History, Settings, Gauge, Zap, ChevronDown, Pause, Play, Info, ArrowLeft, ArrowDown, ArrowUp, Activity, AudioLines, Gamepad2, MonitorPlay, Globe, MonitorDown, Trash2, Download, X, Cloud, HardDrive, FolderSync, RefreshCw, Square, CircleCheck, Monitor, ShieldCheck, Lightbulb, Image, PackageOpen, Crosshair, Search, AppWindow} from 'lucide';
-import {median,jitter,throughput,variations} from './probe.js';
+import {median,jitter,plans,throughput,variations} from './probe.js';
 import {spark,drawChart,fmt,time} from './graph.js';
 const icons={LayoutDashboard,SlidersHorizontal,History,Settings,Gauge,Zap,ChevronDown,Pause,Play,Info,ArrowLeft,ArrowDown,ArrowUp,Activity,AudioLines,Gamepad2,MonitorPlay,Globe,MonitorDown,Trash2,Download,X,Cloud,HardDrive,FolderSync,RefreshCw,Square,CircleCheck,Monitor,ShieldCheck,Lightbulb,Image,PackageOpen, Crosshair, Search, AppWindow};
 const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q));
@@ -32,8 +32,8 @@ const rates=[32,64,128,250,500,1000,2000,5000,10000],durations=[15,30,60,120,240
 const mb=v=>v<1000?v+' kbit/s':(v/1000)+' Mbit/s';
 const minutes=v=>v<60?v+' min':v/60+' h';
 const metrics=[
-  ['down','Téléchargement','Mbit/s','ArrowDown','#4d96ff','Le meilleur débit reçu sur deux transferts simultanés, durée de la requête comprise. La courbe résume chaque transfert. Un test complet est plus précis sur une ligne rapide.'],
-  ['up','Envoi','Mbit/s','ArrowUp','#ac7bff','Le meilleur débit envoyé sur deux transferts simultanés. La courbe montre le débit de chaque transfert. Quand des sauvegardes saturent l’envoi, un boost peut améliorer la réactivité.'],
+  ['down','Téléchargement','Mbit/s','ArrowDown','#4d96ff','Débit reçu pendant environ trois secondes sur quatre transferts simultanés. Les tests rapides ou à données limitées gardent le meilleur débit de quelques transferts courts et peuvent sous-estimer une ligne rapide.'],
+  ['up','Envoi','Mbit/s','ArrowUp','#ac7bff','Débit envoyé pendant environ trois secondes sur quatre transferts simultanés. Les tests rapides ou à données limitées utilisent quelques transferts courts. Quand des sauvegardes saturent l’envoi, un boost peut améliorer la réactivité.'],
   ['ping','Ping','ms','Activity','#2fd6a4','Médiane des cinq dernières réponses vers Cloudflare. Pendant un transfert, les délais de cette phase sont affichés séparément. La latence vers le serveur du jeu peut être différente.'],
   ['jitter','Gigue','ms','AudioLines','#ffb451','Écart moyen entre deux temps de réponse consécutifs. Plus la valeur est faible, plus la latence est régulière.']
 ];
@@ -47,7 +47,7 @@ if(!valid(config))config={...defaults};
 if(config.profile===0&&config.rate===500&&config.auto===undefined)config={...config,rate:128,auto:true};
 let proposed=null,confirmed=null;
 
-const prefs={auto:!navigator.connection?.saveData,live:true,history:true,...read('prefs',{})};
+const prefs={auto:!navigator.connection?.saveData,limited:!!navigator.connection?.saveData,live:true,history:true,...read('prefs',{})};
 reduceMotion(prefs.reduce);
 const transitionTo=initMotion();
 let history=read('history',[]);
@@ -195,7 +195,7 @@ function testState(step){
   document.body.classList.toggle('testing',running);
   $$('.testBtn').forEach(el=>{
     el.innerHTML=running?icon('Square')+'<span>Arrêter le test</span><span class="short">Arrêter</span>':icon('Gauge')+'Lancer un test';
-    el.title=running?'Arrêter le test · '+phase:'Test complet · environ 20 Mo au maximum';
+    el.title=running?'Arrêter le test · '+phase:prefs.limited?'Test à données limitées · 20 Mo au maximum':'Test complet · 270 Mo au maximum selon le débit';
     el.setAttribute('aria-label',running?'Arrêter le test · '+phase:'Lancer un test');
   });
   const out=$('#lastTest');
@@ -230,16 +230,19 @@ function loadInfo(){
     '<p>'+advice(last).replace(/^Test partiel[.] /,'')+'</p><p class="sm">Le test compare la latence médiane au repos et pendant les transferts vers Cloudflare. Le ping sur un serveur de jeu peut être différent.</p>',btn('close','Fermer')+btn('configure','Optimisation','SlidersHorizontal','primary'));
   $$('.report>div').forEach((v,i)=>appear(v,i*28));
 }
+const testName=h=>h.quick?'Rapide':h.kind==='limited'?'Limité':'Complet';
+// Full tests saved before the sustained transfer used today's limited plan.
+const testPlan=h=>h.quick?'quick':h.kind||'limited';
 function comparison(){
   const el=$('#compare');
   el.hidden=true;
   const all=history.filter(h=>h.ping!=null && h.jitter!=null && !h.mixed);
   const a=all[0];
   if(!a)return;
-  const b=all.find(h=>h.quick===a.quick && (h.source||'http')===(a.source||'http') && h.active!==a.active);
+  const b=all.find(h=>testPlan(h)===testPlan(a) && (h.source||'http')===(a.source||'http') && h.active!==a.active);
   if(!b){
     if(all.some(h=>h.active!==a.active)){
-      el.innerHTML='<div class="summary">'+symbol('Info','#78a9ff')+'<div><b>Comparer le ping</b><small>Pour comparer les résultats, lancez deux tests complets avec la même méthode (ICMP ou HTTP), un avec et un sans boost.</small></div></div>';
+      el.innerHTML='<div class="summary">'+symbol('Info','#78a9ff')+'<div><b>Comparer le ping</b><small>Pour comparer les résultats, lancez deux tests du même type avec la même méthode (ICMP ou HTTP), un avec et un sans boost.</small></div></div>';
       el.hidden=false;
     }
     return;
@@ -248,7 +251,7 @@ function comparison(){
   const delta=v=>(v>0?'+':'')+fmt(v)+' ms';
   const extra=[['Réception','loadedDown'],['Envoi','loadedUp']].filter(([,k])=>on[k]!=null&&off[k]!=null).map(([label,k])=>label+' '+delta(on[k]-off[k])).join(' · ');
   const date=t=>new Date(t).toLocaleDateString('fr-FR')+' à '+time(t);
-  el.innerHTML='<div class="summary">'+symbol('Activity','#47d7af')+'<div><b>Écart avec le boost · Ping '+delta(on.ping-off.ping)+' · Gigue '+delta(on.jitter-off.jitter)+'</b>'+(extra?'<small>'+extra+'</small>':'')+'<small>Test '+(on.quick?'rapide':'complet')+' avec boost du '+date(on.t)+' comparé au test sans boost du '+date(off.t)+'. Une valeur négative indique une baisse. Les conditions de test peuvent varier.</small></div></div>';
+  el.innerHTML='<div class="summary">'+symbol('Activity','#47d7af')+'<div><b>Écart avec le boost · Ping '+delta(on.ping-off.ping)+' · Gigue '+delta(on.jitter-off.jitter)+'</b>'+(extra?'<small>'+extra+'</small>':'')+'<small>Test '+testName(on).toLowerCase()+' avec boost du '+date(on.t)+' comparé au test sans boost du '+date(off.t)+'. Une valeur négative indique une baisse. Les conditions de test peuvent varier.</small></div></div>';
   el.hidden=false;
 }
 function renderHistory(){
@@ -256,10 +259,10 @@ function renderHistory(){
   $('#export').disabled=$('#clear').disabled=!history.length;
   $('#count').textContent=history.length+' test'+(history.length>1?'s':'');
   const cell=(n,unit)=>'<td>'+fmt(n)+' <span>'+(n!=null?unit:'')+'</span></td>';
-  $('#records').innerHTML=history.length?'<table><thead><tr><th>Date et heure</th><th>Téléchargement</th><th>Envoi</th><th>Au repos</th><th>En réception</th><th>En envoi</th><th>Gigue</th><th>Boost</th></tr></thead><tbody>'+history.map(h=>'<tr><td>'+new Date(h.t).toLocaleDateString('fr-FR')+' · '+time(h.t)+'<br><span>'+(h.quick?'Rapide':'Complet')+' · '+sourceName(h.source||'http')+(isPartial(h)?' · Partiel':'')+'</span></td>'+cell(h.down,'Mbit/s')+cell(h.up,'Mbit/s')+cell(h.ping,'ms')+cell(h.loadedDown,'ms')+cell(h.loadedUp,'ms')+cell(h.jitter,'ms')+'<td class="'+(h.active?'boosted':'')+'">'+(h.mixed?'Modifié pendant le test':h.active?h.focus?'Mode Focus':((Number.isInteger(h.game)&&h.game>0&&games[h.game]?.[0])||profiles[h.profile].name):'Inactif')+'</td></tr>').join('')+'</tbody></table>':emptyHistory();
+  $('#records').innerHTML=history.length?'<table><thead><tr><th>Date et heure</th><th>Téléchargement</th><th>Envoi</th><th>Au repos</th><th>En réception</th><th>En envoi</th><th>Gigue</th><th>Boost</th></tr></thead><tbody>'+history.map(h=>'<tr><td>'+new Date(h.t).toLocaleDateString('fr-FR')+' · '+time(h.t)+'<br><span>'+testName(h)+' · '+sourceName(h.source||'http')+(isPartial(h)?' · Partiel':'')+'</span></td>'+cell(h.down,'Mbit/s')+cell(h.up,'Mbit/s')+cell(h.ping,'ms')+cell(h.loadedDown,'ms')+cell(h.loadedUp,'ms')+cell(h.jitter,'ms')+'<td class="'+(h.active?'boosted':'')+'">'+(h.mixed?'Modifié pendant le test':h.active?h.focus?'Mode Focus':((Number.isInteger(h.game)&&h.game>0&&games[h.game]?.[0])||profiles[h.profile].name):'Inactif')+'</td></tr>').join('')+'</tbody></table>':emptyHistory();
 }
 async function exportCSV(){
-  const lines=history.map(h=>[new Date(h.t).toISOString(),h.quick?'Rapide':'Complet',sourceName(h.source||'http'),...[h.down,h.up,h.ping,h.loadedDown,h.loadedUp,h.jitter].map(v=>v==null?'':v.toFixed(2).replace('.',',')),h.mixed?'Modifié pendant le test':h.active?h.focus?'Mode Focus':((Number.isInteger(h.game)&&h.game>0&&games[h.game]?.[0])||profiles[h.profile].name):'Inactif'].join(';'));
+  const lines=history.map(h=>[new Date(h.t).toISOString(),testName(h),sourceName(h.source||'http'),...[h.down,h.up,h.ping,h.loadedDown,h.loadedUp,h.jitter].map(v=>v==null?'':v.toFixed(2).replace('.',',')),h.mixed?'Modifié pendant le test':h.active?h.focus?'Mode Focus':((Number.isInteger(h.game)&&h.game>0&&games[h.game]?.[0])||profiles[h.profile].name):'Inactif'].join(';'));
   const csv='\ufeffDate UTC;Test;Méthode;Téléchargement (Mbit/s);Envoi (Mbit/s);Ping au repos (ms);Ping en réception (ms);Ping en envoi (ms);Gigue (ms);Boost\r\n'+lines.join('\r\n');
   if(desktop){
     const button=$('#export');
@@ -282,7 +285,7 @@ async function test(quick=false){
   const c=controller=new AbortController(),signal=c.signal;
   const oldData={...data},oldSamples={...samples},values=[],before=points.slice(),oldSource=sourceInChart;
   let missed=0;
-  const load={};
+  const load={},kind=quick?undefined:prefs.limited?'limited':'full',plan=plans[kind||'quick'];
   const onStart=active,originalEnd=until,profile=config.profile,game=config.game||0,focus=!!focusActive;
   let completed=false;
   try{
@@ -316,12 +319,12 @@ async function test(quick=false){
     liveFailures=0;
     for(const dir of ['down','up']){
       const step=dir==='down'?1:2;testState(step);
-      const result=await throughput(dir,quick,signal,(value,a,round,count)=>{advance(step,round/count);data[dir]=value;samples[dir]=a;renderMetrics()},probe.measure,(v,phase)=>{if(!signal.aborted)addPoint(v,phase)},probe.ready);
+      const result=await throughput(dir,plan,signal,(value,a,portion)=>{advance(step,portion);data[dir]=value;samples[dir]=a;renderMetrics()},probe.measure,(v,phase)=>{if(!signal.aborted)addPoint(v,phase)},probe.ready);
       if(signal.aborted)return;
       load[dir]=result;
       data[dir]=result.value;samples[dir]=result.samples;renderMetrics();
     }
-    last={...data,focus,source:probe.mode,missed:missed+load.down.missed+load.up.missed,loadedUp:load.up.loaded,loadedDown:load.down.loaded,samplesUp:load.up.count,samplesDown:load.down.count,ping:median(values),jitter:jitter(values),quick,t:Date.now(),active:active&&onStart,mixed:onStart!==active||originalEnd!==until||active&&Date.now()>=until,profile,game};
+    last={...data,focus,source:probe.mode,missed:missed+load.down.missed+load.up.missed,loadedUp:load.up.loaded,loadedDown:load.down.loaded,samplesUp:load.up.count,samplesDown:load.down.count,ping:median(values),jitter:jitter(values),quick,kind,brief:!load.down.conclusive||!load.up.conclusive,t:Date.now(),active:active&&onStart,mixed:onStart!==active||originalEnd!==until||active&&Date.now()>=until,profile,game};
     if(prefs.history){history=[last,...history].slice(0,100);save('history',history)}
     completed=true;renderHistory();renderLoaded();showConfig();
     const partial=isPartial(last);
@@ -500,11 +503,12 @@ function settings(){
   const row=(id,label,desc)=>'<label class="switchRow"><span><strong>'+label+'</strong><small>'+desc+'</small></span><input type="checkbox" id="pref-'+id+'" '+(prefs[id]?'checked':'')+'></label>';
   modal('Paramètres',
     row('auto','Test rapide au démarrage','Jusqu’à 2,5 Mo de données par ouverture.')+
+    row('limited','Limiter les données','Test de 20 Mo au maximum, moins fiable sur une ligne rapide.')+
     row('live','Latence en direct','Mesures légères lorsque le tableau de bord est visible.')+
     row('history','Enregistrer les résultats','Les 100 derniers tests restent sur cet appareil.')+
     row('reduce','Réduire les animations','Le réglage de réduction des mouvements du système est toujours respecté.')+
     '<div class="localImage">'+btn('upload','Changer le fond','Image')+'<button class="link" data-action="resetArt">Fond d’origine</button></div><p class="sm">Image stockée localement · PNG, JPG ou WebP (3 Mo max.).</p>'+
-    '<p class="sm">Les tests contactent Cloudflare (speed.cloudflare.com et, sur Windows, 1.1.1.1), qui reçoit votre adresse IP. Le test complet utilise jusqu’à 20 Mo. Les mesures HTTP restent indicatives.</p>'+
+    '<p class="sm">Les tests contactent Cloudflare (speed.cloudflare.com et, sur Windows, 1.1.1.1), qui reçoit votre adresse IP. Le test complet utilise jusqu’à 270 Mo selon le débit, ou 20 Mo avec Limiter les données. Les mesures HTTP restent indicatives.</p>'+
     '<button class="link" data-action="windows">'+icon('Monitor')+(desktop?'Version et mises à jour':native?'À propos de Velox':'Télécharger la version Windows')+'</button>',
     btn('save','Enregistrer','CircleCheck','primary'));
 }
@@ -653,7 +657,7 @@ const actions={
   test:()=>{if($('#accueil').hidden)location.hash='accueil';test()},
   metric:el=>{const [id,label,unit,,,desc]=metrics.find(m=>m[0]===el.dataset.id);modal(label,'<p>'+desc+'</p><p>Valeur actuelle · '+fmt(data[id])+' '+unit+'</p>',btn('close','Compris','','primary'))},
   pause:()=>setLive(!prefs.live),
-  save:()=>{prefs.reduce=$('#pref-reduce').checked;reduceMotion(prefs.reduce);prefs.auto=$('#pref-auto').checked;prefs.history=$('#pref-history').checked;setLive($('#pref-live').checked);renderHistory();dialog.close();notify(storage?'Paramètres enregistrés.':'Stockage local indisponible.',3300,storage?'ok':'info')},
+  save:()=>{prefs.reduce=$('#pref-reduce').checked;reduceMotion(prefs.reduce);prefs.auto=$('#pref-auto').checked;prefs.history=$('#pref-history').checked;prefs.limited=$('#pref-limited').checked;if(!controller)testState();setLive($('#pref-live').checked);renderHistory();dialog.close();notify(storage?'Paramètres enregistrés.':'Stockage local indisponible.',3300,storage?'ok':'info')},
   export:exportCSV,
   clear:()=>modal('Effacer l’historique ?','<p>Les résultats enregistrés sur cet appareil seront supprimés définitivement.</p>',btn('close','Annuler')+btn('erase','Effacer','Trash2','danger')),
   erase:()=>{history=[];save('history',history);renderHistory();dialog.close();notify('Historique effacé.')}
@@ -688,4 +692,4 @@ if(native){
   async function check(){await status();setTimeout(check,active?2000:7000)}
   setTimeout(check,3000);setInterval(updateClock,1000);
 }
-renderMetrics();renderLoaded();renderHistory();diagnostic();showConfig();route();connection();if(!native)begin();else pauseMonitor();
+renderMetrics();renderLoaded();renderHistory();diagnostic();testState();showConfig();route();connection();if(!native)begin();else pauseMonitor();

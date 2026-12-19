@@ -17,5 +17,7 @@ export function advice(r){
   if(r.jitter>20)return 'La latence varie beaucoup. Essayez un câble Ethernet ou rapprochez-vous de la box. Suspendez les sauvegardes puis refaites le test.';
   if(r.ping>80)return 'Le délai est déjà élevé avant les transferts. Essayez Ethernet et choisissez la région de jeu la plus proche. Un boost local ne raccourcit pas la distance au serveur.';
   if(up===null||down===null)return 'Test partiel. Lancez le test complet pour comparer les délais pendant les transferts.';
+  if(r.brief)return 'Pas de forte hausse, mais les transferts étaient trop courts pour saturer la ligne. '+(r.quick||r.kind==='limited'?
+    'Lancez un test complet sans l’option Limiter les données pour conclure.':'Ce résultat ne permet pas d’exclure une hausse lors d’un long transfert.');
   return 'Pas de forte hausse pendant ce test. Si les ralentissements surviennent pendant une sauvegarde, comparez le ping avec et sans boost dans les mêmes conditions.';
 }
