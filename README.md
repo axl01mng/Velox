@@ -2,7 +2,7 @@
   <img src="assets/mark.svg" width="82" height="82" alt="">
 </p>
 
-# Velox 1.8.0
+# Velox 1.9.0
 
 [English](README.en.md)
 
@@ -32,7 +32,7 @@ Velox s’ouvre dans sa propre fenêtre, avec une icône dans la barre des tâch
 
 La disposition s’adapte à la taille de la fenêtre. Les commandes restent visibles quand vous la réduisez. Dans **Focus**, utilisez les flèches en bas de la liste pour changer de page ou tapez le nom du programme. Dans **Historique**, seul le tableau des résultats défile. À un niveau de zoom très élevé, un défilement de secours préserve l’accès aux commandes.
 
-Pour passer de Velox 1.4.x à la 1.8.0, arrêtez la session en cours, quittez Velox et remplacez `Velox.exe`. Depuis la 1.5.0, utilisez **Version et mises à jour**.
+Pour passer de Velox 1.4.x à la 1.9.0, arrêtez la session en cours, quittez Velox et remplacez `Velox.exe`. Depuis la 1.5.0, utilisez **Version et mises à jour**.
 
 Pour passer de la version 1.3 à la version 1.4, arrêtez le boost, fermez les anciens onglets et attendez environ trois minutes. Le profil de l’application est séparé de celui du navigateur. Vous pouvez exporter vos anciens résultats en CSV depuis la version 1.3 avant de la quitter.
 
