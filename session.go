@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -16,14 +17,18 @@ type result struct {
 	Until     int64    `json:"until"`
 	Config    settings `json:"config"`
 	Error     string   `json:"error,omitempty"`
+	// Game is a known game that just started, until the user answers.
+	Game string `json:"game,omitempty"`
 }
 type session struct {
-	scan      func() (detection, error)
-	list      func() ([]string, error)
-	probe     func() (uint32, error)
-	focusPlan *focusPlan
-	lastProbe time.Time
-	probeLock sync.Mutex
+	scan       func() (detection, error)
+	list       func() ([]string, error)
+	probe      func() (uint32, error)
+	router     func() (uint32, error)
+	focusPlan  *focusPlan
+	lastProbe  time.Time
+	lastRouter time.Time
+	probeLock  sync.Mutex
 	sync.Mutex
 	state   result
 	socket  net.Conn
@@ -36,6 +41,12 @@ type session struct {
 	inspecting bool
 	inspect    func(int, string) bool
 	link       func() linkInfo
+	options    desktopOptions
+	game       string
+	// The fields below never change once the window is open.
+	hours     *watcher
+	exchanged func() (uint64, bool)
+	host      func(netip.Addr) (uint32, error)
 }
 type message struct {
 	Token string

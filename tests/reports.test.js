@@ -95,7 +95,7 @@ test('Le rapport de session est validé, résumé et dessiné',()=>{
   assert.match(sessionVerdict({...report,outage:9000}),/Coupure d’environ 9 s à 21:14/);
   assert.match(sessionVerdict({...report,spikes:0}),/toute la session/);
   const text=sessionText(report);
-  assert.match(text,/cs2\n19\/12\/2026 de 21:00 à 21:45 \(45 min\)/);
+  assert.match(text,/cs2\n19\/12\/2026 · 21:00 – 21:45 \(45 min\)/);
   assert.match(text,/Pertes : 0,4 %/);
   const svg=sessionChart(report);
   assert.equal(svg.match(/<rect/g).length,3);

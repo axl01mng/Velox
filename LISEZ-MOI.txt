@@ -9,6 +9,7 @@ Démarrage
    Ne désactivez aucune protection Windows.
 3. Ctrl + 1 à 4 ouvre les quatre vues. Ctrl + virgule ouvre les paramètres.
    Relancer le fichier ramène la fenêtre existante au premier plan.
+4. Paramètres puis Application permet de choisir le français ou l’anglais.
 
 Depuis les versions 1.4.x, arrêtez la session en cours, quittez Velox et
 remplacez Velox.exe par la nouvelle version. Depuis la 1.5.0, utilisez
@@ -60,12 +61,34 @@ Nouveautés du tableau de bord
   La réduction des mouvements demandée par Windows est toujours respectée
   si WebView2 la signale. Les indications de progression restent lisibles.
 
+Icône près de l’horloge
+
+• L’icône affiche la latence en direct : vert, orange à partir de 60 ms,
+  rouge à partir de 120 ms ou sans réponse. Un clic ouvre Velox. Un clic
+  droit permet d’arrêter la session ou de quitter.
+• Si vous ne la voyez pas, cliquez sur la petite flèche près de l’horloge,
+  puis faites glisser l’icône sur la barre des tâches.
+• Quand un jeu reconnu démarre, Velox propose le Focus. Rien ne s’active
+  sans votre accord.
+• Une notification résume la session terminée si la fenêtre est réduite.
+• Rester actif après la fermeture cache la fenêtre quand vous cliquez sur
+  la croix. Pour quitter, faites un clic droit sur l’icône.
+Ces choix se trouvent dans Paramètres puis Application.
+
 Comprendre votre connexion
 
 • Le bilan d’un test complet donne une note de A à F selon la hausse du ping
   pendant les transferts. A correspond à moins de 15 ms, F à 250 ms ou plus.
   Sans certitude, Velox n’affiche pas de bonne note. Copier permet d’envoyer
   le bilan à un ami ou à votre fournisseur d’accès.
+• Velox interroge aussi votre box pendant un test complet et une session.
+  Si la box ralentit en même temps qu’Internet, le problème vient de chez
+  vous, souvent du Wi-Fi. Sinon, il vient de la ligne ou du fournisseur.
+  Si votre box ignore les pings, Velox ne donne pas de conclusion.
+• Historique puis Heures montre les heures où la connexion se dégrade.
+  Activez le suivi et laissez Velox ouvert quelques jours. Il envoie cinq
+  pings par minute et ignore les moments où ce PC utilise la ligne.
+  Copier prépare un résumé pour votre fournisseur d’accès.
 • Pendant un boost ou un Focus, Velox mesure la latence chaque seconde, même
   si la fenêtre est réduite. Le rapport s’affiche à la fin d’une session d’au
   moins une minute. Historique puis Sessions permet de relire les 20 derniers
@@ -78,6 +101,9 @@ Comprendre votre connexion
 • Pendant un Focus, la même analyse vérifie que Windows marque les paquets de
   l’application prioritaire. Marquage confirmé ne garantit pas que votre box
   en tienne compte.
+• Si une partie est en cours, l’analyse mesure aussi le délai vers le
+  serveur du jeu. Certains serveurs ignorent les pings : fiez-vous alors
+  au ping affiché dans le jeu.
 • Historique puis Comparer mesure l’effet du boost : sans, deux fois avec,
   puis sans. Lancez d’abord l’envoi qui vous gêne et laissez-le tourner.
   Comptez une minute et demie et une seule autorisation de Windows.
@@ -106,7 +132,7 @@ paquets sortants de la cible. Un réseau peut les ignorer. Aucune bande passante
 n’est réservée sur le routeur. Le Focus et le boost classique sont exclusifs.
 La liste locale utilise seulement les noms d’exécutables de la session. Ni les
 titres des fenêtres, ni les chemins complets, ni les arguments ne sont lus.
-Le choix de Focus ne fait jamais l’objet d’une activation automatique.
+Velox peut proposer le Focus, mais ne l’active jamais sans votre accord.
 
 Prise en main du boost classique
 
@@ -180,14 +206,22 @@ la box ou la mise en pause de gros téléchargements.
 
 Arrêt et confidentialité
 
-Réduire la fenêtre conserve la session. Si une priorité est active,
+Réduire la fenêtre conserve la session. Si Rester actif après la fermeture
+est coché, la croix la conserve aussi. Sinon, si une priorité est active,
 la fermeture demande confirmation. Accepter arrête la session et déclenche
 le retrait des règles. Refuser laisse la fenêtre et la session ouvertes.
 Les règles temporaires Velox utilisent ActiveStore. Si une interruption
 brutale empêche leur retrait, redémarrez Windows. Il n’y a aucun lancement
-automatique au démarrage du PC. Pour désinstaller, arrêtez le boost, effacez
-l’historique si souhaité, fermez le panneau et supprimez le dossier après
-l’arrêt du programme.
+automatique au démarrage du PC.
+
+Pour désinstaller, arrêtez le boost, quittez Velox et supprimez Velox.exe.
+Supprimez aussi le dossier %LOCALAPPDATA%\Velox pour effacer l’historique,
+le suivi et les réglages.
+
+L’icône près de l’horloge envoie un ping toutes les 5 secondes à 1.1.1.1.
+Pendant une session, Velox interroge 1.1.1.1 et votre box chaque seconde.
+Le suivi des heures difficiles est désactivé au départ. Ses 14 derniers
+jours restent sur le PC dans %LOCALAPPDATA%\Velox\suivi.json.
 
 Analyser le trafic utilise pktmon, un outil de Windows. Velox lit seulement
 le début de chaque paquet, sur ce PC, puis supprime la capture. Le contenu

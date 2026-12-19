@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"sync/atomic"
 	"time"
 )
 
@@ -11,7 +12,9 @@ type Desktop struct {
 	s        *session
 	save     func(string) (bool, error)
 	updates  *updateService
-	updating bool // protected by s.Mutex
+	updating bool        // protected by s.Mutex
+	language string      // file that keeps the choice of the user
+	leaving  atomic.Bool // the user really wants to quit
 }
 
 type applicationList struct {
@@ -28,6 +31,9 @@ func (d *Desktop) Status() result {
 	defer d.s.Unlock()
 	snapshot := d.s.state
 	snapshot.OpenFocus = d.s.focusPlan != nil
+	if !snapshot.Active {
+		snapshot.Game = d.s.game
+	}
 	return snapshot
 }
 

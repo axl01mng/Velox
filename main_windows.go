@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 func download(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }
@@ -57,7 +59,7 @@ func instance() syscall.Handle {
 	kernel := syscall.NewLazyDLL("kernel32.dll")
 	h, _, err := kernel.NewProc("CreateEventW").Call(0, 0, 0, uintptr(unsafe.Pointer(wide("Local\\VeloxPanel_89b73075"))))
 	if h == 0 {
-		warn("Windows ne peut pas ouvrir Velox.")
+		warn(say("Windows ne peut pas ouvrir Velox.", "Windows cannot open Velox."))
 		return 0
 	}
 	if err == syscall.ERROR_ALREADY_EXISTS {
@@ -66,6 +68,15 @@ func instance() syscall.Handle {
 		return 0
 	}
 	return syscall.Handle(h)
+}
+
+// systemLanguage is the display language of Windows, such as fr-FR.
+func systemLanguage() string {
+	names, err := windows.GetUserPreferredUILanguages(8) // MUI_LANGUAGE_NAME
+	if err != nil || len(names) == 0 {
+		return "fr"
+	}
+	return names[0]
 }
 
 // Group by executable within the current interactive Windows session.
@@ -146,6 +157,10 @@ func main() {
 		}
 		return
 	}
+	base, err := os.UserCacheDir()
+	if err == nil {
+		startLanguage(filepath.Join(base, "Velox", languageFile), systemLanguage())
+	}
 	event := instance()
 	if event == 0 {
 		return
@@ -160,7 +175,7 @@ func main() {
 			return open("runas", file, fmt.Sprintf("%s %d %s", mode, port, nonce))
 		}
 	}
-	s := &session{scan: scanKnown, list: listApps, probe: echoPing, link: currentLink, launch: elevated("--session"), inspect: elevated("--inspect")}
+	s := &session{scan: scanKnown, list: listApps, probe: echoPing, router: routerPing, host: hostPing, exchanged: exchanged, link: currentLink, launch: elevated("--session"), inspect: elevated("--inspect")}
 	if b, err := os.ReadFile(filepath.Join(filepath.Dir(file), "profil.json")); err == nil && len(b) < 1024 {
 		var config settings
 		if json.Unmarshal(b, &config) == nil && config.valid() && config.Focus == "" {
@@ -174,6 +189,6 @@ func main() {
 		}
 	}
 	if err := runDesktop(s); err != nil {
-		warn("Velox ne peut pas ouvrir sa fenêtre. Vérifiez que Microsoft Edge WebView2 est installé et à jour.\n\n" + err.Error())
+		warn(say("Velox ne peut pas ouvrir sa fenêtre. Vérifiez que Microsoft Edge WebView2 est installé et à jour.", "Velox cannot open its window. Check that Microsoft Edge WebView2 is installed and up to date.") + "\n\n" + err.Error())
 	}
 }

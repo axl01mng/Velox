@@ -4,6 +4,8 @@
 
 # Velox 1.7.0
 
+[English](README.en.md)
+
 Velox est une application de bureau portable pour Windows 10 et 11 x64. Elle mesure la latence au repos et pendant les transferts, puis permet de tester l’effet d’une priorité réseau sur une application ouverte.
 
 **[Télécharger Velox.exe pour Windows 10 et 11 x64](https://github.com/axl01mng/Velox/releases/latest/download/Velox.exe)** · [Empreinte SHA-256](https://github.com/axl01mng/Velox/releases/latest/download/SHA256.txt) · [Notes de version](https://github.com/axl01mng/Velox/releases/latest)
@@ -18,7 +20,7 @@ Velox s’ouvre dans sa propre fenêtre, avec une icône dans la barre des tâch
 4. Cliquez sur **Activer le Focus** puis validez la demande de Windows. Pour arrêter la session, cliquez sur **Arrêter le Focus** ou quittez complètement l’application ciblée.
 5. Pour mesurer l’effet d’un boost, ouvrez **Historique → Comparer**. Pour un jeu, contrôlez également son propre indicateur de latence sur le même serveur.
 
-**Réduire la fenêtre** laisse le Focus actif. **Fermer la fenêtre** demande confirmation si une priorité est active, puis arrête la session. Les touches Ctrl + 1 à 4 ouvrent les différentes vues. Ctrl + virgule ouvre les paramètres.
+**Réduire la fenêtre** laisse le Focus actif. **Fermer la fenêtre** demande confirmation si une priorité est active, puis arrête la session. Si vous activez **Rester actif après la fermeture** dans les paramètres, la croix cache seulement la fenêtre : l’icône près de l’horloge permet alors de la rouvrir ou de quitter. Les touches Ctrl + 1 à 4 ouvrent les différentes vues. Ctrl + virgule ouvre les paramètres.
 
 La disposition s’adapte à la taille de la fenêtre. Les commandes restent visibles quand vous la réduisez. Dans **Focus**, utilisez les flèches en bas de la liste pour changer de page ou tapez le nom du programme. Dans **Historique**, seul le tableau des résultats défile. À un niveau de zoom très élevé, un défilement de secours préserve l’accès aux commandes.
 
@@ -33,10 +35,20 @@ Le [guide Windows](LISEZ-MOI.txt) détaille les profils, les limites, le mode de
 ## Comprendre sa connexion
 
 - **Note de A à F.** Le bilan d’un test complet note la hausse du ping pendant les transferts : A sous 15 ms, B sous 30, C sous 60, D sous 120, E sous 250, F au-delà. Un test trop court pour conclure ne reçoit pas de bonne note. **Copier** place le bilan dans le presse-papiers.
+- **D’où vient le problème ?** Pendant un test complet et pendant les sessions, Velox interroge aussi votre box. Si elle ralentit en même temps qu’Internet, le problème vient de chez vous, souvent du Wi-Fi. Si elle reste rapide, il vient de la ligne ou du fournisseur. Velox ne conclut pas quand la box ignore les pings ou derrière certains VPN.
+- **Heures difficiles.** Dans **Historique → Heures**, activez le suivi pour mesurer la connexion une fois par minute pendant plusieurs jours. Velox montre ensuite les heures où elle se dégrade et si la box était en cause. Le suivi fonctionne tant que Velox est ouvert et ignore les moments où ce PC utilise lui-même la ligne. Le résumé se copie pour votre fournisseur d’accès.
 - **Conseils adaptés.** Les conseils tiennent compte du type de connexion indiqué par Windows : Wi-Fi, Ethernet, réseau mobile ou VPN.
 - **Rapport de session.** Pendant un boost ou un Focus, Velox mesure la latence une fois par seconde, même fenêtre réduite. À la fin, le rapport donne la médiane, les pics, les pertes et le pire moment. Retrouvez les 20 derniers dans **Historique → Sessions**, où vous pouvez aussi désactiver cette mesure.
-- **Analyser le trafic.** Depuis **Optimisation** ou **Focus**, Velox observe la connexion pendant 10 secondes et montre quels programmes envoient des données. Vous pouvez limiter ceux qui gênent, jusqu’à quatre en plus des services reconnus. Pendant un Focus, l’analyse vérifie aussi que Windows marque les paquets de l’application prioritaire.
+- **Analyser le trafic.** Depuis **Optimisation** ou **Focus**, Velox observe la connexion pendant 10 secondes et montre quels programmes envoient des données. Vous pouvez limiter ceux qui gênent, jusqu’à quatre en plus des services reconnus. Pendant un Focus, l’analyse vérifie aussi que Windows marque les paquets de l’application prioritaire. Si un jeu reconnu est en cours de partie, elle mesure le délai vers son serveur, lorsque celui-ci répond aux pings.
 - **Comparatif guidé.** Velox mesure la latence sans boost, deux fois avec, puis sans. Il annonce un gain seulement si l’écart dépasse les variations normales de la connexion. Lancez d’abord l’envoi qui vous gêne d’habitude.
+
+## Pendant que vous jouez
+
+- **Icône près de l’horloge.** Elle affiche la latence en direct. Un clic ouvre Velox, un clic droit permet d’arrêter la session ou de quitter. Windows peut la ranger derrière la petite flèche : faites-la glisser sur la barre des tâches pour la garder visible.
+- **Focus proposé.** Quand un jeu reconnu démarre, Velox propose le Focus dans sa fenêtre, ou par une notification si elle est réduite. Rien ne s’active sans votre accord.
+- **Rapport prêt.** Une notification résume la session quand elle se termine pendant que la fenêtre est réduite.
+
+L’icône et les propositions sont activées au départ. Vous pouvez les désactiver dans **Paramètres → Application**, où se trouve aussi le choix de la langue, français ou anglais.
 
 ## Mises à jour et provenance
 
@@ -54,6 +66,10 @@ gh attestation verify Velox.exe --repo axl01mng/Velox --signer-workflow axl01mng
 
 [Preuve Sigstore de la dernière publication](https://github.com/axl01mng/Velox/releases/latest/download/Velox.sigstore.json) · [Attestations du projet](https://github.com/axl01mng/Velox/attestations)
 
+### Signature du code
+
+L’exécutable n’a pas de certificat Authenticode, d’où l’avertissement « Éditeur inconnu » de Windows. Chaque publication est compilée par GitHub Actions à partir du code public de ce dépôt. Le responsable du projet, [axl01mng](https://github.com/axl01mng), lance chaque compilation et publie chaque version à la main. Le fichier publié doit être identique, octet par octet, au binaire préparé à l’avance.
+
 ## Compiler depuis les sources
 
 Installez [Go](https://go.dev/dl/) 1.27.3 ou ultérieur et [Node.js](https://nodejs.org/) 22 ou ultérieur avec npm. Dans le dossier du dépôt, exécutez les commandes suivantes.
@@ -68,8 +84,8 @@ Le fichier `dist/Velox.exe` contient l’interface et ses ressources. Vous pouve
 
 - `npm run build` génère le dossier `site/` intégré par Go. Lancez cette commande avant tout appel direct à `go test` ou à `go build`.
 - `npm test` reconstruit l’interface et lance les tests JavaScript et Go. Les tests simulent les opérations privilégiées et les réponses ICMP.
-- Après la compilation, `python tests/layout.py` contrôle la visibilité des commandes et la pagination avec Playwright pour Python et Chromium. Le test simule la fenêtre Windows.
-- `python tests/layout.py guided` contrôle le comparatif guidé avec une horloge simulée.
+- Après la compilation, `python tests/layout.py` contrôle la visibilité des commandes et la pagination avec Playwright pour Python et Chromium. Le test simule la fenêtre Windows. Ajoutez `guided` pour le comparatif guidé, `background` pour le diagnostic de la box, le suivi et les propositions de jeu, ou `english` pour toute l’interface anglaise.
+- Les textes s’écrivent en français dans `web/`. Leur traduction se trouve dans `web/en.json`. La compilation s’arrête et indique les textes sans traduction. Côté Go, `say("…", "…")` reçoit les deux langues.
 - `npm run release -- 1.7.0` prépare une version : numéro, ressources Windows, documentation et binaire de référence compilé avec la version de Go du workflow. Cette commande ne commite et ne publie rien.
 - `npm run windows` reconstruit l’interface et compile l’exécutable x64. Les ressources d’icône et de manifeste sont incluses dans `rsrc_windows_amd64.syso`. Après modification de `winres/`, régénérez ce fichier avec `go-winres make --arch amd64` (version 0.3.3).
 
@@ -79,7 +95,23 @@ La fenêtre Windows charge les ressources intégrées au fichier exécutable. Wa
 
 L’analyse du trafic demande une autorisation distincte. Elle utilise `pktmon`, intégré à Windows 10 version 2004 et à Windows 11. Velox lit les 128 premiers octets de chaque paquet pour compter les données par programme, puis supprime la capture. Seuls les noms des programmes et leurs débits sont transmis à la fenêtre. Rien n’est envoyé sur Internet.
 
-Les mesures utilisent Cloudflare. Windows tente un ping ICMP vers `1.1.1.1` et peut utiliser une requête HTTP vers `speed.cloudflare.com` si nécessaire. Cloudflare reçoit l’adresse IP du client. Le test complet maintient quatre transferts pendant environ trois secondes par sens. Il utilise jusqu’à 270 Mo de données utiles selon le débit. Sur une connexion au volume limité, activez **Limiter les données** dans les paramètres pour rester sous 20 Mo. Pendant une session, Velox envoie aussi un ping par seconde à `1.1.1.1`, sauf si vous désactivez cette mesure. Si la fenêtre est fermée pendant une session, son rapport attend dans `%LOCALAPPDATA%\Velox\rapport.json` jusqu’au lancement suivant. L’historique, les rapports et les réglages restent dans le profil WebView2 de Velox sous `%LOCALAPPDATA%\Velox\WebView2`. Les noms des applications ouvertes sont traités sur le PC.
+Les mesures utilisent Cloudflare. Windows tente un ping ICMP vers `1.1.1.1` et peut utiliser une requête HTTP vers `speed.cloudflare.com` si nécessaire. Cloudflare reçoit l’adresse IP du client. Le test complet maintient quatre transferts pendant environ trois secondes par sens. Il utilise jusqu’à 270 Mo de données utiles selon le débit. Sur une connexion au volume limité, activez **Limiter les données** dans les paramètres pour rester sous 20 Mo. Si la fenêtre est fermée pendant une session, son rapport attend dans `%LOCALAPPDATA%\Velox\rapport.json` jusqu’au lancement suivant. L’historique, les rapports et les réglages restent dans le profil WebView2 de Velox sous `%LOCALAPPDATA%\Velox\WebView2`. Les noms des applications ouvertes sont traités sur le PC.
+
+Velox envoie aussi quelques pings en dehors des tests. Vous pouvez désactiver chaque fonction :
+
+| Fonction | Destination | Fréquence | Au départ |
+| --- | --- | --- | --- |
+| Latence en direct, quand la vue d’ensemble est visible | `1.1.1.1` | un toutes les 2 secondes environ | activée |
+| Icône près de l’horloge | `1.1.1.1` | un toutes les 5 secondes | activée |
+| Mesure pendant une session | `1.1.1.1` et votre box | un par seconde | activée |
+| Suivi des heures difficiles | `1.1.1.1` et votre box | cinq par minute | désactivé |
+| Analyse du trafic, si un jeu ou l’application du Focus échange avec un serveur | serveur de jeu | cinq au plus par analyse | à votre demande |
+
+L’adresse du serveur de jeu n’est ni affichée ni conservée. Le suivi garde 14 jours de mesures dans `%LOCALAPPDATA%\Velox\suivi.json`, que **Effacer** supprime. Le choix de la langue se trouve dans `langue.txt`, au même endroit.
+
+## Désinstaller
+
+Quittez Velox, supprimez `Velox.exe` et ses anciennes versions `.bak`, puis le dossier `%LOCALAPPDATA%\Velox` pour effacer l’historique et les réglages. Velox n’installe aucun service et ne se lance pas au démarrage de Windows.
 
 ## Repères dans le dépôt
 
@@ -91,6 +123,9 @@ Les mesures utilisent Cloudflare. Windows tente un ping ICMP vers `1.1.1.1` et p
 | `desktop.go`, `desktop_windows.go` | Fenêtre Windows, dialogue de sauvegarde et commandes Wails |
 | `policy.go`, `session.go`, `common.go` | Validation, règles réseau et sessions |
 | `monitor.go`, `link.go` | Rapport de session et type de connexion |
+| `router.go`, `hours.go` | Diagnostic de la box et suivi des heures difficiles |
+| `tray.go`, `tray_windows.go`, `background.go` | Icône près de l’horloge et propositions de Focus |
+| `language.go`, `web/en.json`, `tools/translate.mjs` | Version anglaise |
 | `inspect.go`, `inspect_windows.go` | Analyse du trafic et vérification du marquage |
 | `update.go`, `update_windows.go`, `replace.go` | Détection des versions, téléchargement et remplacement avec sauvegarde |
 | `provenance.go`, `signing/` | Validation de la signature et racines publiques Sigstore |

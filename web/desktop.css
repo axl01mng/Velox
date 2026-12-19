@@ -180,7 +180,7 @@
   .desktop .titlebar .btn{font-size:12px;padding:0 9px}
   .desktop .head .right{gap:3px}
   .desktop #toast>svg{display:none}
-  .desktop #accueil #toast .link{display:none}
+  .desktop #accueil #toast [data-action=loadInfo]{display:none}
   .desktop .hero .btn{font-size:12px;gap:6px;padding:0 12px}
   .desktop .heroHeading h2{font-size:clamp(19px,4dvh,25px)}
   .desktop .heroText p{font-size:12px;max-width:310px}
@@ -312,10 +312,10 @@
   .desktop #modal{font-size:13px}
   .desktop #modalHeading{font-size:19px}
   .desktop #modal .summary{padding:9px 12px;margin-top:8px}
-  .desktop #modal .dialogBody:has(#pref-auto){
+  .desktop #modal :is([role=tabpanel]:not([hidden]),.pair){
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px
   }
-  .desktop #modal .dialogBody:has(#pref-auto)>:not(label){grid-column:span 2}
+  .desktop #modal [role=tabpanel]>:not(label){grid-column:span 2}
   .desktop #modal .dialogBody :is(p,small){font-size:12px;line-height:1.4;margin-top:5px}
   .desktop #modal .switchRow{gap:6px}
   .desktop #modal .localImage{margin:8px 0 0}
@@ -325,9 +325,9 @@
 @media(min-width:590px) and (max-height:520px){
   .desktop #modal{padding:10px 14px}
   .desktop #modal .dialogBody{margin-top:4px}
-  .desktop #modal .dialogBody:has(#pref-auto) :is(small,p){font-size:11.5px;line-height:1.2;margin-top:2px}
+  .desktop #modal :is([role=tabpanel],.pair) :is(small,p){font-size:11.5px;line-height:1.2;margin-top:2px}
   /* Five switches leave one free cell in the two-column grid. */
-  .desktop #modal .dialogBody:has(#pref-auto)>.localImage{grid-column:auto;gap:8px;margin:0}
+  .desktop #modal [role=tabpanel]>.localImage{grid-column:auto;gap:8px;margin:0}
   .desktop #modal .localImage .btn{height:30px}
   .desktop #modal .switchRow{padding-block:5px}
   .desktop #modal .actions{margin-top:5px}
@@ -368,6 +368,18 @@
   .desktop #modal .grade{width:30px;height:30px;font-size:17px;border-radius:8px}
   .desktop #modal .score{margin-bottom:6px;padding:6px 10px}
   .desktop #modal :is(.trafficTable,.compareTable) :is(th,td){padding:3px 6px}
+  .desktop #modal .trafficTable .link{min-height:18px}
+  .desktop #modal .pair{column-gap:8px}
+  .desktop #modal .pair .summary{padding:6px 8px;gap:8px;align-items:flex-start}
+  .desktop #modal :is(.pair,.summary)+.trafficTable{margin-top:4px;font-size:12px;line-height:1.35}
+  .desktop #modal :is(.pair,.summary)+.trafficTable :is(th,td){padding-block:2px}
+  .desktop #modal .trafficTable .stepTag{padding-block:0}
   .desktop #modal .sessionChart{margin-top:6px}
   .desktop #modal .sessionChart svg{height:52px}
+  .desktop #modal .tabs button{min-height:26px}
+  .desktop #modal .hoursChart{margin-top:6px}
+  .desktop #modal .hoursChart svg{max-height:112px}
+  .desktop #modal .origin{margin:6px 0;padding:6px 10px}
 }
+.desktop #modal .switchRow:has(select){justify-content:space-between}
+.desktop #modal .switchRow select{height:32px;min-height:0;padding-block:0}

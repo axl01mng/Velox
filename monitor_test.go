@@ -13,7 +13,7 @@ func sampled(values ...int32) *tracker {
 	t := &tracker{target: "cs2.exe", quit: make(chan struct{})}
 	start := time.UnixMilli(1_800_000_000_000)
 	for i, v := range values {
-		t.add(start.Add(time.Duration(i)*time.Second), v)
+		t.add(start.Add(time.Duration(i)*time.Second), v, boxUnknown)
 	}
 	return t
 }
@@ -89,7 +89,7 @@ func TestTracking(t *testing.T) {
 		t.Fatal("not tracked")
 	}
 	for range trackMinimum {
-		current.add(time.Now(), 15)
+		current.add(time.Now(), 15, boxUnknown)
 	}
 	d.Stop()
 	r := d.Report()
@@ -128,7 +128,7 @@ func TestTrackerStops(t *testing.T) {
 	tr := &tracker{quit: make(chan struct{})}
 	done := make(chan struct{})
 	go func() {
-		tr.run(func() (uint32, error) { probes.Add(1); return 5, nil }, time.Millisecond)
+		tr.run(func() (uint32, error) { probes.Add(1); return 5, nil }, nil, time.Millisecond)
 		close(done)
 	}()
 	for probes.Load() < 5 {

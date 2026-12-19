@@ -1,6 +1,14 @@
 import {esc,fmt,speed} from './text.js';
 
 export const MAX_EXTRA=4;
+const gameOf=(games,exe)=>games.slice(1).find(g=>g.slice(1).some(n=>same(n,exe)))?.[0]??exe.replace(/\.exe$/i,'');
+// The address never reaches the interface: only a delay, or its absence.
+export function serverText(s,games){
+  if(!s)return null;
+  const name=gameOf(games,s.app);
+  if(s.state==='ok')return ['Serveur de jeu · '+fmt(s.ms,0)+' ms','Délai vers le serveur ou le relais utilisé par '+name+'. C’est la mesure la plus proche du ping affiché dans le jeu.'];
+  return ['Serveur de jeu non mesurable',s.state==='silent'?'Le serveur utilisé par '+name+' ignore les pings, ce qui est fréquent. Fiez-vous au ping affiché dans le jeu.':'Velox ne sait pas encore mesurer les serveurs en IPv6. Fiez-vous au ping affiché dans '+name+'.'];
+}
 const same=(a,b)=>a.toLowerCase()===b.toLowerCase();
 export const validExtra=list=>list===undefined||Array.isArray(list)&&list.length>0&&list.length<=MAX_EXTRA&&list.every(n=>typeof n==='string'&&n.length<=161&&/^[^\\/:*?"<>|]+\.exe$/i.test(n));
 // Keep only programs that the catalog, the game and the Focus do not cover.
@@ -30,13 +38,13 @@ const errors={
   failed:'L’analyse n’a pas abouti. Réessayez.'
 };
 
-export function initTraffic({desktop,modal,btn,icon,symbol,apps,getConfig,setExtra,toggleApp,blocked,onMarking,notify,$}){
+export function initTraffic({desktop,modal,btn,icon,symbol,apps,games,getConfig,setExtra,toggleApp,blocked,onMarking,notify,$}){
   let running=false;
   const known=name=>apps.findIndex(a=>same(a[1],name));
   const limited=name=>{const c=getConfig(),i=known(name);return i>=0?c.apps.includes(i):!!c.extra?.some(n=>same(n,name))};
   function ask(){
     if(running){notify('Une analyse est déjà en cours.');return}
-    modal('Analyser le trafic','<p>Velox observe la connexion pendant 10 secondes pour montrer quels programmes envoient et reçoivent des données. Si un Focus est actif, Velox vérifie aussi que Windows marque ses paquets.</p>'+
+    modal('Analyser le trafic','<p>Velox observe la connexion pendant 10 secondes pour montrer quels programmes envoient et reçoivent des données. Si un Focus est actif, Velox vérifie aussi que Windows marque ses paquets. Si un jeu reconnu est en partie, il mesure le délai vers son serveur.</p>'+
       '<p class="sm">Windows demandera votre autorisation. Seuls les en-têtes des paquets sont lus, sur ce PC, puis effacés.</p>',btn('close','Annuler')+btn('startTraffic','Analyser','ScanSearch','primary'));
   }
   async function start(){
@@ -58,14 +66,16 @@ export function initTraffic({desktop,modal,btn,icon,symbol,apps,getConfig,setExt
   function show(result=last){
     last=result;
     if(result.error){modal('Analyse du trafic','<p>'+(errors[result.error]||errors.failed)+'</p>',btn('close','Fermer','','primary'));return}
-    const m=result.focus&&markingText(result.focus);
+    const m=result.focus&&markingText(result.focus),server=serverText(result.server,games);
     const color={ok:'#39dfa8',partial:'#ffb451',none:'#ff7b78'}[result.focus?.state]||'#78a9ff';
     const rows=result.apps.map(a=>{
       const can=a.limit&&!blocked()&&a.up>0,on=limited(a.name);
       return '<tr><th scope="row" title="'+esc(a.name)+'">'+esc(appLabel(a.name))+'</th><td>'+speed(a.up)+'</td><td>'+speed(a.down)+'</td><td>'+
         (on?'<span class="stepTag ready">Limité</span>':can?'<button class="link" data-action="limitApp" data-name="'+esc(a.name)+'" aria-label="Limiter '+esc(appLabel(a.name))+'">Limiter</button>':'')+'</td></tr>';
     }).join('');
-    modal('Analyse du trafic',(m?'<div class="summary">'+symbol(result.focus.state==='ok'?'ShieldCheck':'Info',color)+'<div><b>'+m[0]+'</b><small>'+m[1]+'</small></div></div>':'')+
+    const note=(m?'<div class="summary">'+symbol(result.focus.state==='ok'?'ShieldCheck':'Info',color)+'<div><b>'+m[0]+'</b><small>'+m[1]+'</small></div></div>':'')+
+      (server?'<div class="summary">'+symbol('Gamepad2','#78a9ff')+'<div><b>'+esc(server[0])+'</b><small>'+esc(server[1])+'</small></div></div>':'');
+    modal('Analyse du trafic',(m&&server?'<div class="pair">'+note+'</div>':note)+
       (rows?'<table class="trafficTable"><thead><tr><th scope="col">Programme</th><th scope="col">Envoi</th><th scope="col">Réception</th><td></td></tr></thead><tbody>'+rows+'</tbody></table><p class="sm">Débits moyens estimés sur 10 secondes. Limiter ajoute le programme à votre boost, sans l’activer.</p>':'<p>Aucun trafic notable pendant l’analyse.</p>'),
       btn('traffic','Recommencer','RefreshCw')+btn('close','Fermer','','primary'));
   }

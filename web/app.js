@@ -3,16 +3,19 @@ import {version} from '../package.json';
 import {animate,appear,initMotion,pop,reduceMotion,reveal} from './motion.js';
 import {initFocus} from './focus.js';
 import {makePing} from './ping.js';
-import {cap,advice,grade,resultText} from './latency.js';
+import {cap,advice,grade,originText,resultText} from './latency.js';
+import {watchRouter} from './router.js';
+import {initHours} from './hours.js';
+import {csv as csvStyle,lang,locale} from './locale.js';
 import {initSessions} from './sessions.js';
 import {initCompare} from './compare.js';
 import {cleanExtra,initTraffic,validExtra} from './traffic.js';
-import {clock,esc} from './text.js';
+import {clock,count,day,esc} from './text.js';
 import {apps,games} from '../assets/catalog.json';
-import {LayoutDashboard, SlidersHorizontal, History, Settings, Gauge, Zap, ChevronDown, Pause, Play, Info, ArrowLeft, ArrowDown, ArrowUp, Activity, AudioLines, Gamepad2, MonitorPlay, Globe, MonitorDown, Trash2, Download, X, Cloud, HardDrive, FolderSync, RefreshCw, Square, CircleCheck, Monitor, ShieldCheck, Lightbulb, Image, PackageOpen, Crosshair, Search, AppWindow, Copy, Plus, ScanSearch, ChartLine, Scale} from 'lucide';
+import {LayoutDashboard, SlidersHorizontal, History, Settings, Gauge, Zap, ChevronDown, Pause, Play, Info, ArrowLeft, ArrowDown, ArrowUp, Activity, AudioLines, Gamepad2, MonitorPlay, Globe, MonitorDown, Trash2, Download, X, Cloud, HardDrive, FolderSync, RefreshCw, Square, CircleCheck, Monitor, ShieldCheck, Lightbulb, Image, PackageOpen, Crosshair, Search, AppWindow, Copy, Plus, ScanSearch, ChartLine, Scale, CalendarClock, Router} from 'lucide';
 import {median,jitter,plans,throughput,variations} from './probe.js';
 import {spark,drawChart,fmt,time} from './graph.js';
-const icons={LayoutDashboard,SlidersHorizontal,History,Settings,Gauge,Zap,ChevronDown,Pause,Play,Info,ArrowLeft,ArrowDown,ArrowUp,Activity,AudioLines,Gamepad2,MonitorPlay,Globe,MonitorDown,Trash2,Download,X,Cloud,HardDrive,FolderSync,RefreshCw,Square,CircleCheck,Monitor,ShieldCheck,Lightbulb,Image,PackageOpen, Crosshair, Search, AppWindow, Copy, Plus, ScanSearch, ChartLine, Scale};
+const icons={LayoutDashboard,SlidersHorizontal,History,Settings,Gauge,Zap,ChevronDown,Pause,Play,Info,ArrowLeft,ArrowDown,ArrowUp,Activity,AudioLines,Gamepad2,MonitorPlay,Globe,MonitorDown,Trash2,Download,X,Cloud,HardDrive,FolderSync,RefreshCw,Square,CircleCheck,Monitor,ShieldCheck,Lightbulb,Image,PackageOpen, Crosshair, Search, AppWindow, Copy, Plus, ScanSearch, ChartLine, Scale, CalendarClock, Router};
 const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q));
 const icon=name=>'<svg class="'+name.toLowerCase()+'" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+icons[name].map(([tag,attr])=>'<'+tag+' '+Object.entries(attr).map(([k,v])=>k+'="'+v+'"').join(' ')+'/>').join('')+'</svg>';
 $$('[data-i]').forEach(el=>el.outerHTML=icon(el.dataset.i));
@@ -51,7 +54,10 @@ if(!valid(config))config={...defaults};
 if(config.profile===0&&config.rate===500&&config.auto===undefined)config={...config,rate:128,auto:true};
 let proposed=null,confirmed=null;
 
-const prefs={auto:!navigator.connection?.saveData,limited:!!navigator.connection?.saveData,live:true,history:true,...read('prefs',{})};
+const prefs={auto:!navigator.connection?.saveData,limited:!!navigator.connection?.saveData,live:true,history:true,tray:true,keep:false,suggest:true,watch:false,...read('prefs',{})};
+// Go keeps working while the window sleeps: it must know these choices.
+const syncOptions=()=>desktop?.SetOptions?.({tray:!!prefs.tray,keep:!!prefs.tray&&!!prefs.keep,suggest:!!prefs.suggest,watch:!!prefs.watch});
+syncOptions();
 reduceMotion(prefs.reduce);
 const transitionTo=initMotion();
 let history=read('history',[]);
@@ -234,16 +240,18 @@ function loadInfo(){
   const show=(v,n)=>{
     if(v==null||last.ping==null)return 'Pas assez de réponses';
     const d=v-last.ping;
-    return fmt(v)+' ms · '+(d>0?'+':'')+fmt(d)+' ms · '+n+' mesure'+(n>1?'s':'');
+    return fmt(v)+' ms · '+(d>0?'+':'')+fmt(d)+' ms · '+count(n,'mesure');
   };
   const n=key=>Number.isSafeInteger(last[key])?last[key]:0;
   dismiss();
   const report=last?'<div class="report">'+metrics.map(([id,label,unit,ic,c])=>'<div style="--ink:'+c+'">'+icon(ic)+'<span>'+label+'</span><b>'+fmt(last[id])+(last[id]!=null?' '+unit:'')+'</b></div>').join('')+'</div>':'';
   const g=grade(last);
   const score=g?'<div class="summary score">'+gradeBadge(g)+'<div><b>'+g.label+'</b><small>'+(g.rise>=1?'Le ping monte de '+fmt(g.rise,0)+' ms au maximum pendant les transferts.':'Le ping ne monte pas pendant les transferts.')+'</small></div></div>':'';
+  const from=originText(last);
+  const where=from?'<div class="summary origin">'+symbol('Router','#78a9ff')+'<div><b>'+from[0]+'</b><small>'+from[1]+'</small></div></div>':'';
   const note=isPartial(last)?'<div class="partialNote">'+icon('Info')+'Test partiel · Certaines mesures manquent.</div>':'';
-  modal(last?'Bilan du test':'Ping pendant les transferts',note+score+report+
-    (last?'<div class="summary">'+symbol('Activity','#2fd6a4')+'<div><b>'+sourceName(last.source||'http')+' · Au repos · '+fmt(last.ping)+' ms</b><small>En réception · '+show(last.loadedDown,n('samplesDown'))+'</small><small>En envoi · '+show(last.loadedUp,n('samplesUp'))+'</small><small>'+n('missed')+' sonde'+(n('missed')>1?'s':'')+' sans réponse · '+time(last.t)+'</small></div></div>':'')+
+  modal(last?'Bilan du test':'Ping pendant les transferts',note+score+where+report+
+    (last?'<div class="summary">'+symbol('Activity','#2fd6a4')+'<div><b>'+sourceName(last.source||'http')+' · Au repos · '+fmt(last.ping)+' ms</b><small>En réception · '+show(last.loadedDown,n('samplesDown'))+'</small><small>En envoi · '+show(last.loadedUp,n('samplesUp'))+'</small><small>'+count(n('missed'),'sonde')+' sans réponse · '+time(last.t)+'</small></div></div>':'')+
     '<p>'+advice(last).replace(/^Test partiel[.] /,'')+'</p><p class="sm">Le test compare la latence médiane au repos et pendant les transferts vers Cloudflare. Le ping sur un serveur de jeu peut être différent.</p>',btn('close','Fermer')+(last?btn('copyResult','Copier','Copy'):'')+btn('configure','Optimisation','SlidersHorizontal','primary'));
   $$('.report>div').forEach((v,i)=>appear(v,i*28));
 }
@@ -267,20 +275,21 @@ function comparison(){
   const on=a.active?a:b,off=a.active?b:a;
   const delta=v=>(v>0?'+':'')+fmt(v)+' ms';
   const extra=[['Réception','loadedDown'],['Envoi','loadedUp']].filter(([,k])=>on[k]!=null&&off[k]!=null).map(([label,k])=>label+' '+delta(on[k]-off[k])).join(' · ');
-  const date=t=>new Date(t).toLocaleDateString('fr-FR')+' à '+time(t);
-  el.innerHTML='<div class="summary">'+symbol('Activity','#47d7af')+'<div><b>Écart avec le boost · Ping '+delta(on.ping-off.ping)+' · Gigue '+delta(on.jitter-off.jitter)+'</b>'+(extra?'<small>'+extra+'</small>':'')+'<small>Test '+testName(on).toLowerCase()+' avec boost du '+date(on.t)+' comparé au test sans boost du '+date(off.t)+'. Une valeur négative indique une baisse. Les conditions de test peuvent varier.</small></div></div>';
+  const date=t=>day(t)+' à '+time(t);
+  el.innerHTML='<div class="summary">'+symbol('Activity','#47d7af')+'<div><b>Écart avec le boost · Ping '+delta(on.ping-off.ping)+' · Gigue '+delta(on.jitter-off.jitter)+'</b>'+(extra?'<small>'+extra+'</small>':'')+'<small>'+testName(on)+' · test avec boost du '+date(on.t)+' comparé au test sans boost du '+date(off.t)+'. Une valeur négative indique une baisse. Les conditions de test peuvent varier.</small></div></div>';
   el.hidden=false;
 }
 function renderHistory(){
   comparison();
   $('#export').disabled=$('#clear').disabled=!history.length;
-  $('#count').textContent=history.length+' test'+(history.length>1?'s':'');
+  $('#count').textContent=count(history.length,'test');
   const cell=(n,unit)=>'<td>'+fmt(n)+' <span>'+(n!=null?unit:'')+'</span></td>';
-  $('#records').innerHTML=history.length?'<table><thead><tr><th>Date et heure</th><th>Téléchargement</th><th>Envoi</th><th>Au repos</th><th>En réception</th><th>En envoi</th><th>Gigue</th><th>Boost</th></tr></thead><tbody>'+history.map(h=>'<tr><td>'+new Date(h.t).toLocaleDateString('fr-FR')+' · '+time(h.t)+'<br><span>'+testName(h)+' · '+sourceName(h.source||'http')+(isPartial(h)?' · Partiel':'')+(grade(h)?' · Note '+grade(h).letter:'')+'</span></td>'+cell(h.down,'Mbit/s')+cell(h.up,'Mbit/s')+cell(h.ping,'ms')+cell(h.loadedDown,'ms')+cell(h.loadedUp,'ms')+cell(h.jitter,'ms')+'<td class="'+(h.active?'boosted':'')+'">'+(h.mixed?'Modifié pendant le test':h.active?h.focus?'Mode Focus':((Number.isInteger(h.game)&&h.game>0&&games[h.game]?.[0])||profiles[h.profile].name):'Inactif')+'</td></tr>').join('')+'</tbody></table>':emptyHistory();
+  $('#records').innerHTML=history.length?'<table><thead><tr><th>Date et heure</th><th>Téléchargement</th><th>Envoi</th><th>Au repos</th><th>En réception</th><th>En envoi</th><th>Gigue</th><th>Boost</th></tr></thead><tbody>'+history.map(h=>'<tr><td>'+day(h.t)+' · '+time(h.t)+'<br><span>'+testName(h)+' · '+sourceName(h.source||'http')+(isPartial(h)?' · Partiel':'')+(grade(h)?' · Note '+grade(h).letter:'')+'</span></td>'+cell(h.down,'Mbit/s')+cell(h.up,'Mbit/s')+cell(h.ping,'ms')+cell(h.loadedDown,'ms')+cell(h.loadedUp,'ms')+cell(h.jitter,'ms')+'<td class="'+(h.active?'boosted':'')+'">'+(h.mixed?'Modifié pendant le test':h.active?h.focus?'Mode Focus':((Number.isInteger(h.game)&&h.game>0&&games[h.game]?.[0])||profiles[h.profile].name):'Inactif')+'</td></tr>').join('')+'</tbody></table>':emptyHistory();
 }
 async function exportCSV(){
-  const lines=history.map(h=>[new Date(h.t).toISOString(),testName(h),sourceName(h.source||'http'),...[h.down,h.up,h.ping,h.loadedDown,h.loadedUp,h.jitter].map(v=>v==null?'':v.toFixed(2).replace('.',',')),h.mixed?'Modifié pendant le test':h.active?h.focus?'Mode Focus':((Number.isInteger(h.game)&&h.game>0&&games[h.game]?.[0])||profiles[h.profile].name):'Inactif',grade(h)?.letter||''].join(';'));
-  const csv='\ufeffDate UTC;Test;Méthode;Téléchargement (Mbit/s);Envoi (Mbit/s);Ping au repos (ms);Ping en réception (ms);Ping en envoi (ms);Gigue (ms);Boost;Note\r\n'+lines.join('\r\n');
+  const lines=history.map(h=>[new Date(h.t).toISOString(),testName(h),sourceName(h.source||'http'),...[h.down,h.up,h.ping,h.loadedDown,h.loadedUp,h.jitter].map(v=>v==null?'':v.toFixed(2).replace('.',csvStyle.decimal)),h.mixed?'Modifié pendant le test':h.active?h.focus?'Mode Focus':((Number.isInteger(h.game)&&h.game>0&&games[h.game]?.[0])||profiles[h.profile].name):'Inactif',grade(h)?.letter||'',...['idle','down','up'].map(k=>h.box?.[k]==null?'':h.box[k].toFixed(2).replace('.',csvStyle.decimal))].join(csvStyle.separator));
+  const titles=['Date UTC','Test','Méthode','Téléchargement (Mbit/s)','Envoi (Mbit/s)','Ping au repos (ms)','Ping en réception (ms)','Ping en envoi (ms)','Gigue (ms)','Boost','Note','Box au repos (ms)','Box en réception (ms)','Box en envoi (ms)'];
+  const csv='\ufeff'+titles.join(csvStyle.separator)+'\r\n'+lines.join('\r\n');
   if(desktop){
     const button=$('#export');
     button.disabled=true;
@@ -301,7 +310,7 @@ async function test(quick=false){
   pauseMonitor();
   const c=controller=new AbortController(),signal=c.signal;
   const oldData={...data},oldSamples={...samples},values=[],before=points.slice(),oldSource=sourceInChart;
-  let missed=0;
+  let missed=0,near=null;
   const load={},kind=quick?undefined:prefs.limited?'limited':'full',plan=plans[kind||'quick'];
   const onStart=active,originalEnd=until,profile=config.profile,game=config.game||0,focus=!!focusActive;
   let completed=false;
@@ -310,6 +319,7 @@ async function test(quick=false){
     const link=await desktop?.Link?.().catch(()=>null);
     if(signal.aborted)return;
     await probe.choose(signal,true);
+    if(!quick&&desktop?.Router)near=watchRouter(()=>desktop.Router(),signal);
     let fallbackTried=false;
     for(;;){
       if(signal.aborted)return;
@@ -337,13 +347,15 @@ async function test(quick=false){
     }
     liveFailures=0;
     for(const dir of ['down','up']){
-      const step=dir==='down'?1:2;testState(step);
+      const step=dir==='down'?1:2;testState(step);near?.enter(dir);
       const result=await throughput(dir,plan,signal,(value,a,portion)=>{advance(step,portion);data[dir]=value;samples[dir]=a;renderMetrics()},probe.measure,(v,phase)=>{if(!signal.aborted)addPoint(v,phase)},probe.ready);
       if(signal.aborted)return;
       load[dir]=result;
       data[dir]=result.value;samples[dir]=result.samples;renderMetrics();
     }
-    last={...data,focus,source:probe.mode,missed:missed+load.down.missed+load.up.missed,loadedUp:load.up.loaded,loadedDown:load.down.loaded,samplesUp:load.up.count,samplesDown:load.down.count,ping:median(values),jitter:jitter(values),quick,kind,link:link?.kind?link:undefined,brief:!load.down.conclusive||!load.up.conclusive,t:Date.now(),active:active&&onStart,mixed:onStart!==active||originalEnd!==until||active&&Date.now()>=until,profile,game};
+    const box=await near?.stop();
+    if(signal.aborted)return;
+    last={...data,focus,box,source:probe.mode,missed:missed+load.down.missed+load.up.missed,loadedUp:load.up.loaded,loadedDown:load.down.loaded,samplesUp:load.up.count,samplesDown:load.down.count,ping:median(values),jitter:jitter(values),quick,kind,link:link?.kind?link:undefined,brief:!load.down.conclusive||!load.up.conclusive,t:Date.now(),active:active&&onStart,mixed:onStart!==active||originalEnd!==until||active&&Date.now()>=until,profile,game};
     if(prefs.history){history=[last,...history].slice(0,100);save('history',history)}
     completed=true;renderHistory();renderLoaded();showConfig();
     const partial=isPartial(last);
@@ -356,6 +368,7 @@ async function test(quick=false){
     }
   }catch{if(!signal.aborted){failed=true;notify('Pas assez de réponses pour mesurer le ping. Vérifiez votre connexion.',5200)}}
   finally{
+    near?.stop();
     if(!completed){
       data=oldData;samples=oldSamples;points=before;
       if(!navigator.onLine||failed||oldSource!==probe.mode){clearPing()}
@@ -533,18 +546,59 @@ $('#customArt').onchange=async e=>{
   };
   reader.readAsDataURL(file);
 };
+const tabs=[['measures','Mesures'],['app','Application']];
+function showTab(name){
+  for(const [id] of tabs){
+    $('#tab-'+id).setAttribute('aria-selected',id===name);
+    $('#pane-'+id).hidden=id!==name;
+  }
+}
 function settings(){
   const row=(id,label,desc)=>'<label class="switchRow"><span><strong>'+label+'</strong><small>'+desc+'</small></span><input type="checkbox" id="pref-'+id+'" '+(prefs[id]?'checked':'')+'></label>';
   modal('Paramètres',
+    '<div class="tabs" role="tablist">'+tabs.map(([id,label])=>'<button type="button" role="tab" id="tab-'+id+'" aria-controls="pane-'+id+'" data-action="tab" data-tab="'+id+'">'+label+'</button>').join('')+'</div>'+
+    '<div id="pane-measures" role="tabpanel" aria-labelledby="tab-measures">'+
     row('auto','Test rapide au démarrage','Jusqu’à 2,5 Mo de données par ouverture.')+
     row('limited','Limiter les données','Test de 20 Mo au maximum, moins fiable sur une ligne rapide.')+
     row('live','Latence en direct','Mesures légères lorsque le tableau de bord est visible.')+
     row('history','Enregistrer les résultats','Les 100 derniers tests restent sur cet appareil.')+
+    '<p class="sm">Les tests contactent Cloudflare (speed.cloudflare.com et, sur Windows, 1.1.1.1), qui reçoit votre adresse IP. Le test complet utilise jusqu’à 270 Mo selon le débit, ou 20 Mo avec Limiter les données. Les mesures HTTP restent indicatives.</p></div>'+
+    '<div id="pane-app" role="tabpanel" aria-labelledby="tab-app">'+
+    (desktop?'<label class="switchRow"><span><strong>Langue</strong><small>Language</small></span><span class="pick"><select id="pref-lang"><option value="fr" lang="fr">Français</option><option value="en" lang="en">English</option></select>'+icon('ChevronDown')+'</span></label>'+
+    row('tray','Icône près de l’horloge','Latence en direct et arrêt du Focus. Un ping toutes les 5 secondes.')+
+    row('keep','Rester actif après la fermeture','La croix cache la fenêtre. Pour quitter, clic droit sur l’icône.')+
+    row('suggest','Proposer le Focus','Quand un jeu reconnu démarre. Rien ne s’active sans votre accord.'):'')+
     row('reduce','Réduire les animations','Le réglage de réduction des mouvements du système est toujours respecté.')+
     '<div class="localImage">'+btn('upload','Changer le fond','Image')+'<button class="link" data-action="resetArt">Fond d’origine</button></div><p class="sm">Image stockée localement · PNG, JPG ou WebP (3 Mo max.).</p>'+
-    '<p class="sm">Les tests contactent Cloudflare (speed.cloudflare.com et, sur Windows, 1.1.1.1), qui reçoit votre adresse IP. Le test complet utilise jusqu’à 270 Mo selon le débit, ou 20 Mo avec Limiter les données. Les mesures HTTP restent indicatives.</p>'+
-    '<button class="link" data-action="windows">'+icon('Monitor')+(desktop?'Version et mises à jour':native?'À propos de Velox':'Télécharger la version Windows')+'</button>',
+    '<button class="link" data-action="windows">'+icon('Monitor')+(desktop?'Version et mises à jour':native?'À propos de Velox':'Télécharger la version Windows')+'</button></div>',
     btn('save','Enregistrer','CircleCheck','primary'));
+  showTab('measures');
+  $('.tabs').onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    const other=$('.tabs [aria-selected=false]');
+    other.click();other.focus();e.preventDefault();
+  };
+  if(!desktop)return;
+  $('#pref-lang').value=lang;
+  const tray=$('#pref-tray'),keep=$('#pref-keep');
+  (tray.onchange=()=>{keep.disabled=!tray.checked;if(!tray.checked)keep.checked=false})();
+}
+function setOption(values){Object.assign(prefs,values);save('prefs',prefs);syncOptions()}
+async function saveSettings(){
+  for(const id of ['reduce','auto','history','limited','tray','keep','suggest'])if($('#pref-'+id))prefs[id]=$('#pref-'+id).checked;
+  const wanted=$('#pref-lang')?.value;
+  reduceMotion(prefs.reduce);syncOptions();
+  if(!controller)testState();
+  setLive($('#pref-live').checked);renderHistory();dialog.close();
+  notify(storage?'Paramètres enregistrés.':'Stockage local indisponible.',3300,storage?'ok':'info');
+  if(!wanted||wanted===lang)return;
+  if(controller||changing){notify('Terminez le test avant de changer de langue.');return}
+  try{
+    await desktop.SetLanguage(wanted);
+    // The page comes back in the other language. Skip the test of a first start.
+    try{sessionStorage.setItem('velox.reload','1')}catch{}
+    location.reload();
+  }catch{notify('Changement de langue impossible. Réessayez.')}
 }
 function recap(){
   const limit=limitedCount()?'<small>'+mb(config.rate)+' par application'+(config.auto?' · Automatique':'')+'</small><small>'+esc(limitedNames().join(', '))+'</small>':'';
@@ -637,6 +691,7 @@ async function status(initial=false){
     if(!active)marking=null;
     if(was&&!active&&!s.error)notify((wasFocus?'Focus terminé.':'Boost terminé.')+' Règles retirées.',4800,'ok');
     if(!active&&(was||initial))sessions.collect();
+    offerGame(s.game);
     if(s.error&&s.error!==appError)displayError(s.error);
     appError=s.error||'';
     showConfig();
@@ -650,6 +705,21 @@ async function switchState(action){
     appError=s.error||'';
     return s;
   }finally{changing=false}
+}
+// Velox only proposes: the Focus always needs a click, then Windows' approval.
+let offered='';
+function offerGame(exe){
+  if(!exe){offered='';return}
+  if(exe===offered||document.hidden||dialog.open||controller||active||changing)return;
+  offered=exe;desktop.GameSeen?.();
+  const name=games.slice(1).find(g=>g.slice(1).some(n=>n.toLowerCase()===exe.toLowerCase()))?.[0]||exe;
+  focusGame.target=exe;
+  notify(name+' est ouvert. Activer le Focus ?',20000,'info',{action:'focusGame',label:'Choisir'});
+}
+async function focusGame(exe=focusGame.target){
+  if(!exe||active||changing)return;
+  if(location.hash!=='#focus'){window.history.pushState(null,'','#focus');route()}
+  await focusMode.offer(exe);
 }
 async function applyBoost(action){
   if(!native||changing)return;
@@ -676,7 +746,8 @@ async function applyBoost(action){
 const focusMode=initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,notify,
   getState:()=>({active,changing,focus:focusActive,last,marking,extra:config.extra||[]}),propose:s=>{proposed=s}});
 const sessions=initSessions({desktop,modal,btn,icon,read,save,notify,copy:copyText});
-const traffic=initTraffic({desktop,modal,btn,icon,symbol,apps,notify,$,
+const hours=initHours({desktop,modal,btn,icon,symbol,prefs,notify,copy:copyText,$,change:setOption});
+const traffic=initTraffic({desktop,modal,btn,icon,symbol,apps,games,notify,$,
   getConfig:()=>config,blocked:()=>active||changing,
   setExtra:list=>{config.extra=list;commit()},
   toggleApp:i=>{if(!config.apps.includes(i))config.apps=[...config.apps,i].sort((a,b)=>a-b);commit()},
@@ -724,8 +795,11 @@ const actions={
   test:()=>{if($('#accueil').hidden)location.hash='accueil';test()},
   metric:el=>{const [id,label,unit,,,desc]=metrics.find(m=>m[0]===el.dataset.id);modal(label,'<p>'+desc+'</p><p>Valeur actuelle · '+fmt(data[id])+' '+unit+'</p>',btn('close','Compris','','primary'))},
   pause:()=>setLive(!prefs.live),
-  save:()=>{prefs.reduce=$('#pref-reduce').checked;reduceMotion(prefs.reduce);prefs.auto=$('#pref-auto').checked;prefs.history=$('#pref-history').checked;prefs.limited=$('#pref-limited').checked;if(!controller)testState();setLive($('#pref-live').checked);renderHistory();dialog.close();notify(storage?'Paramètres enregistrés.':'Stockage local indisponible.',3300,storage?'ok':'info')},
+  save:saveSettings,
   export:exportCSV,
+  hours:()=>{dismiss();hours.show()},copyHours:()=>hours.copy(),eraseHours:()=>hours.erase(),
+  focusGame:()=>{dismiss();focusGame()},
+  tab:el=>showTab(el.dataset.tab),
   clear:()=>modal('Effacer l’historique ?','<p>Les résultats enregistrés sur cet appareil seront supprimés définitivement.</p>',btn('close','Annuler')+btn('erase','Effacer','Trash2','danger')),
   erase:()=>{history=[];save('history',history);renderHistory();dialog.close();notify('Historique effacé.')}
 };
@@ -751,11 +825,18 @@ function begin(){
   else schedule(0);
   firstRun=false;
 }
+try{if(sessionStorage.getItem('velox.reload')){sessionStorage.removeItem('velox.reload');firstRun=false}}catch{}
 document.addEventListener('visibilitychange',()=>{pauseMonitor();if(document.hidden)controller?.abort();begin();if(native&&!document.hidden)status()});
 if(native){
   if(desktop)updates=initUpdates({desktop,modal,icon,read,save,notify,isBusy:()=>!!controller||changing||active});
   else $('#download').innerHTML=icon('Monitor')+'Velox '+version+' · Windows';
   status(true).then(begin);
+  // Opened from the icon near the clock, or from one of its notifications.
+  window.runtime?.EventsOn?.('wake',async reason=>{
+    const s=await desktop.Status().catch(()=>null);
+    if(reason==='notice'&&s?.game&&!s.active){offered=s.game;desktop.GameSeen?.();focusGame(s.game)}
+    else status();
+  });
   async function check(){await status();setTimeout(check,active?2000:7000)}
   setTimeout(check,3000);setInterval(updateClock,1000);
 }

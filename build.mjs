@@ -1,19 +1,36 @@
 import {build} from 'esbuild';
-import {copyFileSync, mkdirSync, readdirSync} from 'node:fs';
+import {copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
+import {translator} from './tools/translate.mjs';
 
-mkdirSync('site', {recursive:true});
+mkdirSync('site/en', {recursive:true});
 for (const folder of ['web','assets']) {
   for (const f of readdirSync(folder,{withFileTypes:true})) {
-    if (f.isFile() && !f.name.endsWith('.js') && !f.name.startsWith('.')) {
+    if (f.isFile() && !/\.js$|^en\.json$|^\./.test(f.name)) {
       copyFileSync(folder+'/'+f.name,'site/'+f.name);
     }
   }
 }
-await build({
-  entryPoints:['web/app.js'], outfile:'site/app.js', bundle:true,
-  minify:true, legalComments:'none', target:'es2020'
-});
+const settings={entryPoints:['web/app.js'],bundle:true,minify:true,legalComments:'none',target:'es2020'};
+const english=translator(JSON.parse(readFileSync('web/en.json','utf8')));
+// Same source, with another locale file and every visible text replaced.
+const translate={name:'english',setup(b){
+  b.onLoad({filter:/[\\/]web[\\/]\w+\.js$/},({path})=>{
+    const own=path.replace(/locale\.js$/,'locale.en.js'),code=readFileSync(own,'utf8');
+    return {loader:'js',contents:own===path?english.script(code):code};
+  });
+  b.onLoad({filter:/[\\/]assets[\\/]catalog\.json$/},({path})=>{
+    const catalog=JSON.parse(readFileSync(path,'utf8'));
+    catalog.games[0][0]=english.text(catalog.games[0][0],true);
+    return {loader:'json',contents:JSON.stringify(catalog)};
+  });
+}};
+await Promise.all([
+  build({...settings,outfile:'site/app.js'}),
+  build({...settings,outfile:'site/app.en.js',plugins:[translate]})
+]);
+writeFileSync('site/en/index.html',english.html(readFileSync('web/index.html','utf8')));
+english.check();
 if (process.argv.includes('--windows')) {
   mkdirSync('dist', {recursive:true});
   execFileSync('go', [

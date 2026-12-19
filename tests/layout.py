@@ -26,18 +26,24 @@ window.analysis={apps:[
     {name:'steam.exe',up:12,down:5100,limit:true},{name:'System',up:4,down:3,limit:false}]};
 const names=['OneDrive.exe', 'Discord.exe', 'VeryLongName'.repeat(18)+'.exe',
              ...Array.from({length:80}, (_,i)=>'Game'+i+'.exe')];
-window.runtime={WindowSetTitle(){},ClipboardSetText:async text=>{window.copied=text;return true}};
+window.runtime={WindowSetTitle(){},EventsOn(name,f){window['on_'+name]=f},ClipboardSetText:async text=>{window.copied=text;return true}};
 window.go={main:{Desktop:{
-    Status:async()=>state,
-    Ping:async()=>({code:200,ms:state.active?Math.round(window.pingMs/2):window.pingMs}),
+    Status:async()=>({...state,...(window.newGame?{game:window.newGame}:{})}),
+    Ping:async()=>({code:200,ms:document.querySelector('#up.measuring')?140:state.active?Math.round(window.pingMs/2):window.pingMs}),
     Link:async()=>({kind:'wifi',mbps:866}),
+    Router:async()=>({code:200,ms:window.weakWifi&&document.querySelector('#up.measuring')?117:3}),
+    SetOptions:async o=>{window.options=o},
+    SetLanguage:async code=>{window.calls.push('language '+code)},
+    GameSeen:async()=>{window.calls.push('seen');window.newGame=''},
+    Hours:async()=>window.hours||[],
+    EraseHours:async()=>{window.hours=[]},
     Inspect:async()=>window.analysis,
     SetTracking:async on=>{window.calls.push('track '+on)},
     Report:async()=>window.pending,
     ReportSaved:async id=>{window.calls.push('saved '+id);window.pending={id:0}},
     CheckUpdate:async()=>window.proposedTag || '',
     InstallUpdate:async tag=>{window.requestedTag=tag;return 'signature'},
-    Apps:async()=>({names}),
+    Apps:async()=>({names:[...names,'cs2.exe']}),
     Detect:async()=>({games:[2,6],apps:[0,1,2,3,4,5,6,7,8]}),
     Start:async config=>{window.calls.push('start');window.started=config;return state={config,active:true,until:Date.now()+3600000}},
     Stop:async()=>{
@@ -56,6 +62,9 @@ CHECK = """
     for(const node of root.querySelectorAll('button,a,summary,input,select')){
         const r=node.getBoundingClientRect();
         if(!r.width || !r.height)continue;
+        // The list of open programs is meant to scroll.
+        const body=node.closest('.pickList')&&node.closest('.dialogBody').getBoundingClientRect();
+        if(body && (r.bottom>body.bottom || r.top<body.top))continue;
         const center=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
         if(r.left< -1 || r.right>innerWidth+1 || r.top< -1 || r.bottom>innerHeight+1 ||
            !node.contains(center)) failures.push(node.id || node.outerHTML.slice(0,100));
@@ -192,7 +201,7 @@ def guided(browser):
     assert not errors, errors
 
 
-def open_page(browser, clock=False):
+def open_page(browser, clock=False, lang='fr'):
     page = browser.new_page()
     if clock:
         page.clock.install()
@@ -201,7 +210,11 @@ def open_page(browser, clock=False):
     # Serve only the built resources. No network test or Windows action runs.
     def resource(route):
         path = urlparse(route.request.url)
-        file = SITE / (Path(path.path).name or 'index.html')
+        file = SITE / (Path(path.path).name or ('index.html' if lang == 'fr' else 'en/index.html'))
+        if path.hostname == 'speed.cloudflare.com':
+            size = int(path.query.split('=')[1]) if path.path == '/__down' else 0
+            route.fulfill(body=b'x' * size, headers={'access-control-allow-origin': '*'})
+            return
         if path.hostname == 'velox.test' and file.is_file():
             route.fulfill(path=file)
         else:
@@ -213,6 +226,204 @@ def open_page(browser, clock=False):
     page.evaluate('document.fonts.ready')
     expect(page.locator('#accueil')).to_be_visible()
     return page, errors
+
+
+DAYS = """
+const start=Math.floor(Date.now()/3600000)-24*6;
+window.hours=Array.from({length:24*6},(_,i)=>{
+    const h=new Date((start+i)*3600000).getHours(),bad=h>=20&&h<23;
+    return {h:start+i,n:58,median:bad?64:21,late:bad?18:0,lost:bad?3:0,home:bad?1:0};
+});
+"""
+
+
+def background(browser):
+    """Settings, router diagnosis, difficult hours and game proposals."""
+    page, errors = open_page(browser)
+    find = page.locator
+    default = {'tray': True, 'keep': False, 'suggest': True, 'watch': False}
+    assert page.evaluate('window.options') == default
+    # Both groups of settings fit everywhere, and are saved together.
+    page.keyboard.press('Control+,')
+    find('#pref-limited').check()
+    check_sizes(page)
+    find('#tab-app').click()
+    expect(find('#pref-auto')).to_be_hidden()
+    check_sizes(page)
+    find('#pref-tray').uncheck()
+    expect(find('#pref-keep')).to_be_disabled()
+    find('#pref-tray').check()
+    find('#pref-keep').check()
+    find('#tab-app').press('ArrowLeft')
+    expect(find('#pref-auto')).to_be_visible()
+    find('[data-action=save]').click()
+    assert page.evaluate('window.options') == {**default, 'keep': True}
+    # A test without any real transfer: the upload phase is slow by design.
+    for weak, title in ((False, 'vient de la ligne'), (True, 'vient de chez vous')):
+        page.evaluate(f'window.weakWifi={str(weak).lower()}')
+        find('#accueil .testBtn').click()
+        expect(find('#toast')).to_be_visible(timeout=20000)
+        expect(find('#toast')).to_contain_text('Test terminé')
+        find('#lastTest').click()
+        expect(find('#modal .origin')).to_contain_text(title)
+        check_sizes(page)
+        find('[data-action=copyResult]').click()
+        assert title in page.evaluate('window.copied')
+        page.keyboard.press('Escape')
+    saved = page.evaluate("JSON.parse(localStorage.getItem('velox.history'))[0].box")
+    assert saved['idle'] == 3 and saved['up'] == 117, saved
+    # Difficult hours: empty, then six measured days.
+    page.keyboard.press('Control+4')
+    check_sizes(page)
+    find('[data-action=hours]').click()
+    check_sizes(page)
+    find('#watchHours').check()
+    assert page.evaluate('window.options.watch && window.options.keep')
+    page.keyboard.press('Escape')
+    page.evaluate(DAYS)
+    find('[data-action=hours]').click()
+    expect(find('#modal .summary')).to_contain_text('entre 20 h et 23 h')
+    expect(find('#modal .summary')).to_contain_text('vient de la ligne')
+    expect(find('#watchHours')).to_be_checked()
+    check_sizes(page)
+    find('[data-action=copyHours]').click()
+    assert '20 h · 36 % de minutes difficiles' in page.evaluate('window.copied')
+    find('[data-action=eraseHours]').click()
+    expect(find('.hoursChart')).to_have_count(0)
+    page.keyboard.press('Escape')
+    # A game starts: Velox proposes, and only a confirmation turns Focus on.
+    page.evaluate("window.newGame='cs2.exe';window.calls=[]")
+    expect(find('#toast')).to_contain_text('Counter-Strike 2 est ouvert', timeout=12000)
+    check_sizes(page)
+    find('#toast [data-action=focusGame]').click()
+    expect(find('#confirmTarget')).to_have_text('cs2.exe')
+    assert page.evaluate('window.calls') == ['seen'], page.evaluate('window.calls')
+    check_sizes(page)
+    find('[data-action=apply]').click()
+    expect(find('#focusState')).to_contain_text('Actif')
+    find('[data-action=stopFocus]').click()
+    expect(find('[data-action=startFocus]')).to_be_enabled()
+    # A click on the Windows notification leads to the same confirmation.
+    page.keyboard.press('Control+1')
+    page.evaluate("window.newGame='cs2.exe';window.on_wake('notice')")
+    expect(find('#confirmTarget')).to_have_text('cs2.exe')
+    page.keyboard.press('Escape')
+    # The game server appears in the analysis.
+    page.evaluate("window.analysis.server={app:'cs2.exe',state:'ok',ms:34};window.analysis.focus={state:'ok',udp:98,tcp:97}")
+    find('#focus [data-action=traffic]').click()
+    find('[data-action=startTraffic]').click()
+    expect(find('#modal')).to_contain_text('Serveur de jeu · 34 ms')
+    expect(find('#modal')).to_contain_text('98 % en UDP')
+    check_sizes(page)
+    page.keyboard.press('Escape')
+    # Changing the language reloads the page, without a new startup test.
+    page.keyboard.press('Control+,')
+    find('#tab-app').click()
+    find('#pref-lang').select_option('en')
+    page.evaluate('window.before=true')
+    find('[data-action=save]').click()
+    page.wait_for_function('!window.before')
+    expect(find('#accueil h1')).to_have_count(1)
+    assert page.evaluate("sessionStorage.getItem('velox.reload')") is None
+    assert not errors, errors
+
+
+FRENCH = r"""
+() => {
+    const found=[],walk=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
+    const bad=/[àâçéèêëîïôùûœ’«»]|\b(le|la|les|des|du|et|avec|sans|pour|sur|votre|une|est)\b/i;
+    const allowed=/^(Français|Langue|µTorrent)$/;
+    for(let n;n=walk.nextNode();){
+        const texts=n.nodeType===3?[n.data]:['title','aria-label','placeholder','aria-valuetext'].map(a=>n.getAttribute(a));
+        if(/^(SCRIPT|STYLE)$/.test((n.nodeType===3?n.parentNode:n).nodeName))continue;
+        for(const t of texts)if(t&&bad.test(t)&&!allowed.test(t.trim())&&!t.includes('Sauvegarde'))found.push(t.trim());
+    }
+    return [document.title,...found].filter((t,i)=>i||bad.test(t)).slice(1);
+}
+"""
+
+
+def english(browser):
+    """Every page and message in English, at every size."""
+    page, errors = open_page(browser, lang='en')
+    find = page.locator
+
+    def check():
+        check_sizes(page)
+        left = page.evaluate(FRENCH)
+        assert not left, left
+
+    def dialog(selector, then=None):
+        find(selector).first.click()
+        if then:
+            find(then).first.click()
+        expect(find('#dialog')).to_be_visible()
+        check()
+        page.keyboard.press('Escape')
+
+    expect(page).to_have_title('Velox • Dashboard')
+    check()
+    for selector in ('#down', '#up', '#ping', '#jitter', '#source', '[data-action=profiles]', '#download', '#accueil .boostBtn'):
+        dialog(selector)
+    page.keyboard.press('Control+,')
+    expect(find('#pref-auto')).to_be_visible()
+    check()
+    find('#tab-app').click()
+    expect(find('#pref-lang')).to_have_value('en')
+    check()
+    find('#tab-measures').click()
+    find('#pref-limited').check()
+    find('[data-action=save]').click()
+    find('#accueil .testBtn').click()
+    expect(find('#up.measuring')).to_have_count(1, timeout=20000)
+    check()
+    expect(find('#toast')).to_be_visible(timeout=20000)
+    expect(find('#toast')).to_contain_text('Test finished')
+    check()
+    find('#lastTest').click()
+    expect(find('#modal .origin')).to_contain_text('The slowdown comes from the line')
+    check()
+    page.keyboard.press('Escape')
+    page.keyboard.press('Control+2')
+    check()
+    dialog('#optimisation [data-action=tips]')
+    dialog('#moreApps')
+    page.evaluate("window.analysis.server={app:'cs2.exe',state:'silent',ms:0}")
+    find('#optimisation [data-action=traffic]').click()
+    check()
+    find('[data-action=startTraffic]').click()
+    expect(find('.trafficTable')).to_contain_text('8.4 Mbit/s')
+    check()
+    page.keyboard.press('Escape')
+    page.keyboard.press('Control+3')
+    check()
+    dialog('#focus [data-action=rules]')
+    page.evaluate("window.newGame='cs2.exe';window.on_wake('notice')")
+    expect(find('#confirmTarget')).to_have_text('cs2.exe')
+    check()
+    find('[data-action=apply]').click()
+    expect(find('#focusState')).to_contain_text('On')
+    check()
+    page.evaluate("window.analysis.focus={state:'ok',udp:98,tcp:97}")
+    find('#focus [data-action=traffic]').click()
+    find('[data-action=startTraffic]').click()
+    expect(find('#modal')).to_contain_text('98% in UDP')
+    check()
+    page.keyboard.press('Escape')
+    page.keyboard.press('Control+1')
+    check()
+    page.evaluate('window.reportNext=true')
+    find('#accueil .boostBtn').click()
+    expect(find('#toast')).to_contain_text('Session over')
+    check()
+    page.keyboard.press('Control+4')
+    check()
+    dialog('#historique [data-action=sessions]')
+    dialog('#historique [data-action=compare]')
+    dialog('#clear')
+    page.evaluate(DAYS)
+    dialog('#historique [data-action=hours]')
+    assert not errors, errors
 
 
 def run(browser):
@@ -234,10 +445,6 @@ def run(browser):
     find('#installUpdate').click()
     expect(find('#updateStatus')).to_contain_text('Installation bloquée')
     assert page.evaluate('window.requestedTag') == 'v99.1.0'
-    page.keyboard.press('Escape')
-    page.keyboard.press('Control+,')
-    expect(find('#pref-auto')).to_be_visible()
-    check_sizes(page)
     page.keyboard.press('Escape')
     page.keyboard.press('Control+2')
     find('#detect').click()
@@ -288,6 +495,6 @@ if __name__ == '__main__':
     part = sys.argv[1] if len(sys.argv) > 1 else 'run'
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which('chromium'))
-        {'run': run, 'guided': guided}[part](browser)
+        {'run': run, 'guided': guided, 'background': background, 'english': english}[part](browser)
         browser.close()
         print('Desktop layout OK ·', part)

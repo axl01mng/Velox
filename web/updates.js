@@ -1,4 +1,5 @@
 import {version} from '../package.json';
+import {locale} from './locale.js';
 
 // The desktop bridge supplies one release tag and accepts only that tag back.
 // Both signature verification and file replacement are handled by Go.
@@ -25,7 +26,7 @@ export function initUpdates({desktop,modal,icon,read,save,notify,isBusy}){
     const status=$('#updateStatus'),check=$('#checkUpdate'),apply=$('#getUpdate');
     const t=lastCheck();
     status.textContent=installing?'Vérification de la signature et installation…':checking?'Recherche sur GitHub…':
-      message||(tag?'Version '+tag.slice(1)+' disponible':t?'Dernière vérification le '+new Date(t).toLocaleString('fr-FR'):'Aucune vérification récente.');
+      message||(tag?'Version '+tag.slice(1)+' disponible':t?'Dernière vérification le '+new Date(t).toLocaleString(locale):'Aucune vérification récente.');
     status.classList.toggle('warning',warning);
     status.classList.toggle('available',!!tag&&!checking&&!warning);
     check.disabled=checking||installing;

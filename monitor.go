@@ -33,11 +33,15 @@ type sessionReport struct {
 	Outage int64   `json:"outage"`
 	Series []int32 `json:"series"`
 	Losses []int   `json:"losses"`
+	// Place is home or line when the router explains the bad moments.
+	Place string `json:"place,omitempty"`
 }
 
 type trackSample struct {
 	at time.Time
 	ms int32 // -1 when the probe was lost
+	// Delay of the router at the same instant, or boxLost, or boxUnknown.
+	box int32
 }
 
 // tracker runs in Go because the window stops its own timers once reduced.
@@ -48,26 +52,41 @@ type tracker struct {
 	quit    chan struct{}
 }
 
-func (t *tracker) add(at time.Time, ms int32) {
+func (t *tracker) add(at time.Time, ms, box int32) {
 	t.mu.Lock()
-	t.samples = append(t.samples, trackSample{at, ms})
+	t.samples = append(t.samples, trackSample{at, ms, box})
 	t.mu.Unlock()
 }
 
-func (t *tracker) run(probe func() (uint32, error), every time.Duration) {
+// last returns the newest delay, or boxUnknown before the first one.
+func (t *tracker) last() int32 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if len(t.samples) == 0 {
+		return boxUnknown
+	}
+	return t.samples[len(t.samples)-1].ms
+}
+
+func (t *tracker) run(probe, router func() (uint32, error), every time.Duration) {
+	known := false
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 	for {
 		at := time.Now()
+		// Both probes leave together, or they would not see the same moment.
+		box := make(chan int32, 1)
+		go func() { box <- sampleBox(router, &known) }()
 		ms := int32(-1)
 		if v, err := probe(); err == nil {
 			ms = int32(min(v, 60000))
 		}
+		near := <-box
 		select {
 		case <-t.quit:
 			return
 		default:
-			t.add(at, ms)
+			t.add(at, ms, near)
 		}
 		select {
 		case <-t.quit:
@@ -128,6 +147,7 @@ func (t *tracker) report() *sessionReport {
 		}
 		spike = high
 	}
+	r.Place = place(samples, r.Median)
 	n := min(trackBuckets, len(samples))
 	r.Series, r.Losses = make([]int32, n), make([]int, n)
 	for i := range r.Series {
@@ -149,7 +169,7 @@ func (s *session) track(target string) {
 		return
 	}
 	s.tracker = &tracker{target: target, quit: make(chan struct{})}
-	go s.tracker.run(s.probe, trackEvery)
+	go s.tracker.run(s.probe, s.router, trackEvery)
 }
 func (s *session) untrack() {
 	if s.tracker == nil {

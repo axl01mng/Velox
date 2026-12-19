@@ -37,9 +37,18 @@ type marking struct {
 	TCP   int    `json:"tcp"`
 }
 type traffic struct {
-	Apps  []trafficApp `json:"apps"`
-	Focus *marking     `json:"focus,omitempty"`
-	Error string       `json:"error,omitempty"`
+	Apps   []trafficApp `json:"apps"`
+	Focus  *marking     `json:"focus,omitempty"`
+	Server *gameServer  `json:"server,omitempty"`
+	Error  string       `json:"error,omitempty"`
+}
+
+// gameServer is the delay to the server, or relay, that a program talks to.
+// State is ok, silent or unsupported. Its address stays in this process.
+type gameServer struct {
+	App   string `json:"app"`
+	State string `json:"state"`
+	MS    int    `json:"ms"`
 }
 
 type portKey struct {
@@ -50,6 +59,8 @@ type tally struct {
 	Name         string
 	Up, Down     int64
 	Sent, Marked [2]int // UDP then TCP
+	// The public address that exchanged the most UDP packets both ways.
+	Peer string `json:",omitempty"`
 }
 
 // inspection is the only thing that the elevated process sends back.
@@ -265,6 +276,7 @@ func readPacket(link uint16, p []byte, size int) (packet, bool) {
 // reports a packet once per layer or adapter it crosses: each counts once.
 func analyse(src io.Reader, owners map[portKey]string, local map[netip.Addr]bool) ([]tally, float64, error) {
 	all := map[string]*tally{}
+	peers := map[string]map[netip.Addr]*[2]int{}
 	var known recent
 	seconds, err := readCapture(src, func(link uint16, data []byte, size int, at float64) {
 		p, ok := readPacket(link, data, size)
@@ -285,6 +297,18 @@ func analyse(src io.Reader, owners map[portKey]string, local map[netip.Addr]bool
 			t = &tally{Name: name}
 			all[name] = t
 		}
+		if far, way := p.dst, 0; p.proto == 17 && p.srcPort != 53 && p.dstPort != 53 {
+			if in {
+				far, way = p.src, 1
+			}
+			if peers[name] == nil {
+				peers[name] = map[netip.Addr]*[2]int{}
+			}
+			if peers[name][far] == nil {
+				peers[name][far] = &[2]int{}
+			}
+			peers[name][far][way]++
+		}
 		if in {
 			t.Down += int64(p.size)
 			return
@@ -303,7 +327,8 @@ func analyse(src io.Reader, owners map[portKey]string, local map[netip.Addr]bool
 		return nil, 0, err
 	}
 	apps := make([]tally, 0, len(all))
-	for _, t := range all {
+	for name, t := range all {
+		t.Peer = mainPeer(peers[name])
 		apps = append(apps, *t)
 	}
 	slices.SortFunc(apps, func(a, b tally) int {
@@ -313,6 +338,55 @@ func analyse(src io.Reader, owners map[portKey]string, local map[netip.Addr]bool
 		return strings.Compare(a.Name, b.Name)
 	})
 	return apps, seconds, nil
+}
+
+// mainPeer ignores servers that only answered now and then.
+func mainPeer(peers map[netip.Addr]*[2]int) string {
+	best, most := "", inspectPackets-1
+	for addr, n := range peers {
+		if both := min(n[0], n[1]); both > most || both == most && best != "" && addr.String() < best {
+			best, most = addr.String(), both
+		}
+	}
+	return best
+}
+
+// publicHost refuses this PC, the home network and special addresses.
+func publicHost(a netip.Addr) bool {
+	b := a.As16()
+	shared := a.Is4() && b[12] == 100 && b[13]&0xC0 == 64
+	return a.IsValid() && a.IsGlobalUnicast() && !a.IsPrivate() && !shared && !(a.Is4() && b[12] == 0)
+}
+
+// reachServer pings the server of the Focus target or of a known game.
+func (s *session) reachServer(apps []tally, focus string) *gameServer {
+	for _, a := range apps {
+		if a.Peer == "" || (focus != "" && !strings.EqualFold(a.Name, focus)) || (focus == "" && gameName(a.Name) == "") {
+			continue
+		}
+		addr, err := netip.ParseAddr(a.Peer)
+		if err != nil || !publicHost(addr) {
+			continue
+		}
+		out := &gameServer{App: a.Name, State: "unsupported"}
+		if !addr.Is4() || s.host == nil {
+			return out
+		}
+		out.State = "silent"
+		var values []int32
+		// Most silent servers never answer: two tries are enough.
+		for i := 0; i < 5 && (i < 2 || len(values) > 0); i++ {
+			if ms, err := s.host(addr); err == nil {
+				values = append(values, int32(min(ms, 9999)))
+			}
+		}
+		if len(values) >= 2 {
+			slices.Sort(values)
+			out.State, out.MS = "ok", int(percentile(values, 50))
+		}
+		return out
+	}
+	return nil
 }
 
 // portTable decodes the owner tables of Windows IP Helper. Ports are stored
@@ -449,11 +523,16 @@ func (d *Desktop) Inspect() traffic {
 	before := focus()
 	s.Unlock()
 	found := s.inspectTraffic()
+	server := s.reachServer(found.Apps, before)
 	s.Lock()
 	defer s.Unlock()
 	s.inspecting = false
 	if focus() != before {
 		before = ""
 	}
-	return summarise(found, before)
+	out := summarise(found, before)
+	if out.Error == "" {
+		out.Server = server
+	}
+	return out
 }

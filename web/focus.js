@@ -1,7 +1,8 @@
 import {appear,pop} from './motion.js';
 import {apps,games} from '../assets/catalog.json';
 import {cap} from './latency.js';
-import {esc} from './text.js';
+import {count as plural,esc} from './text.js';
+import {lang} from './locale.js';
 
 const $=q=>document.querySelector(q);
 const presets=[
@@ -117,8 +118,8 @@ export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,n
     }
     const picked=list.querySelector('[aria-pressed=true]');
     if(!paged)list.scrollTop=selected&&picked?Math.max(0,picked.offsetTop-list.offsetTop-list.clientHeight/2+picked.offsetHeight/2):0;
-    const count=matches.filter(Boolean).length;
-    $('#focusMessage').textContent=busy||error?'':count+(native?' programme':' suggestion')+(count>1?'s':'')+(desktop?'':native?' dans cette session.':' · La détection se fait sous Windows.');
+    const found=matches.filter(Boolean).length;
+    $('#focusMessage').textContent=busy||error?'':plural(found,native?'programme':'suggestion')+(desktop?'':native?' dans cette session.':' · La détection se fait sous Windows.');
   }
   function paint(){
     const {active,changing,focus,marking}=getState();
@@ -171,7 +172,7 @@ export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,n
       const result=await api('apps');
       if(seq!==id)return;
       names=result.names;
-      names.sort((a,b)=>Number(iconFor(a)==='AppWindow')-Number(iconFor(b)==='AppWindow')||a.localeCompare(b,'fr'));
+      names.sort((a,b)=>Number(iconFor(a)==='AppWindow')-Number(iconFor(b)==='AppWindow')||a.localeCompare(b,lang));
       if(first&&result.plan){
         const p=result.plan;
         duration.value=p.minutes;limit.checked=p.limit;
@@ -222,5 +223,10 @@ export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,n
     next?.focus();
   };
   search.oninput=()=>drawList(false,'');limit.onchange=duration.onchange=paint;
-  return {sync,refresh,confirm};
+  async function offer(name){
+    selected=name;
+    await refresh();
+    if(selected)confirm();
+  }
+  return {sync,refresh,confirm,offer};
 }

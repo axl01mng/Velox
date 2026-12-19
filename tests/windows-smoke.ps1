@@ -43,6 +43,12 @@ function Test-VeloxWindow([string]$Expected) {
         if (-not $app.HasExited) { $app.Kill() }
     }
 }
-Test-VeloxWindow 'Tableau de bord'
+# Without a saved choice, Velox follows the language of Windows: English here.
+$first = if ((Get-UICulture).TwoLetterISOLanguageName -eq 'fr') { 'Tableau de bord' } else { 'Dashboard' }
+Test-VeloxWindow $first
+# The saved choice wins at the next start.
+$data = Join-Path $env:LOCALAPPDATA 'Velox'
+New-Item -ItemType Directory -Force -Path $data | Out-Null
+Set-Content -LiteralPath (Join-Path $data 'langue.txt') -Value 'fr' -Encoding ascii -NoNewline
 Set-Content -LiteralPath (Join-Path $root 'focus.json') -Value '{"preset":0,"minutes":30,"limit":true}' -Encoding ascii
 Test-VeloxWindow 'Mode Focus'
