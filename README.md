@@ -10,6 +10,14 @@ Velox est une application de bureau portable pour Windows 10 et 11 x64. Elle mes
 
 **[Télécharger Velox.exe pour Windows 10 et 11 x64](https://github.com/axl01mng/Velox/releases/latest/download/Velox.exe)** · [Empreinte SHA-256](https://github.com/axl01mng/Velox/releases/latest/download/SHA256.txt) · [Notes de version](https://github.com/axl01mng/Velox/releases/latest)
 
+![Tableau de bord de Velox : débits, ping, gigue et latence en direct](docs/accueil-fr.png)
+
+| Focus sur un jeu | Rapport de session | Heures difficiles |
+| --- | --- | --- |
+| ![Choix du jeu prioritaire et des envois à limiter](docs/focus-fr.png) | ![Courbe, pics et cause probable après une partie](docs/session-fr.png) | ![Une semaine de mesures, heure par heure](docs/heures-fr.png) |
+
+Ces images montrent des données de démonstration.
+
 Velox s’ouvre dans sa propre fenêtre, avec une icône dans la barre des tâches. L’application utilise le composant [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), généralement déjà présent sur Windows. Si nécessaire, Velox propose son installation. Chaque publication depuis la 1.5.0 fournit une attestation de provenance signée par GitHub. Windows peut indiquer « Éditeur inconnu » car l’exécutable n’a pas de certificat Authenticode.
 
 ## Utilisation
@@ -39,6 +47,9 @@ Le [guide Windows](LISEZ-MOI.txt) détaille les profils, les limites, le mode de
 - **Heures difficiles.** Dans **Historique → Heures**, activez le suivi pour mesurer la connexion une fois par minute pendant plusieurs jours. Velox montre ensuite les heures où elle se dégrade et si la box était en cause. Le suivi fonctionne tant que Velox est ouvert et ignore les moments où ce PC utilise lui-même la ligne. Le résumé se copie pour votre fournisseur d’accès.
 - **Conseils adaptés.** Les conseils tiennent compte du type de connexion indiqué par Windows : Wi-Fi, Ethernet, réseau mobile ou VPN.
 - **Rapport de session.** Pendant un boost ou un Focus, Velox mesure la latence une fois par seconde, même fenêtre réduite. À la fin, le rapport donne la médiane, les pics, les pertes et le pire moment. Retrouvez les 20 derniers dans **Historique → Sessions**, où vous pouvez aussi désactiver cette mesure.
+- **Cause des pics.** Le rapport compare chaque moment difficile au trafic de ce PC et à la réponse de la box. **Pires moments** indique s’il s’agit plutôt d’un gros envoi, d’une grosse réception, du Wi-Fi ou de la ligne. Cette cause reste une estimation : Velox compte les données du PC entier, sans savoir quel programme les envoie.
+- **Wi-Fi.** Dans **Optimisation → Conseil réseau** ou dans le bilan d’un test, **Wi-Fi** affiche le signal en direct, la bande utilisée et un conseil. Déplacez-vous avec le PC pour comparer les endroits.
+- **Dossier pour le fournisseur.** **Historique → Exporter** crée une page à imprimer ou à enregistrer en PDF : débits comparés à ceux de votre offre, ping, heures difficiles et coupures. Elle utilise les tests complets lancés sans boost et ne cite aucun programme.
 - **Analyser le trafic.** Depuis **Optimisation** ou **Focus**, Velox observe la connexion pendant 10 secondes et montre quels programmes envoient des données. Vous pouvez limiter ceux qui gênent, jusqu’à quatre en plus des services reconnus. Pendant un Focus, l’analyse vérifie aussi que Windows marque les paquets de l’application prioritaire. Si un jeu reconnu est en cours de partie, elle mesure le délai vers son serveur, lorsque celui-ci répond aux pings.
 - **Comparatif guidé.** Velox mesure la latence sans boost, deux fois avec, puis sans. Il annonce un gain seulement si l’écart dépasse les variations normales de la connexion. Lancez d’abord l’envoi qui vous gêne d’habitude.
 
@@ -46,6 +57,8 @@ Le [guide Windows](LISEZ-MOI.txt) détaille les profils, les limites, le mode de
 
 - **Icône près de l’horloge.** Elle affiche la latence en direct. Un clic ouvre Velox, un clic droit permet d’arrêter la session ou de quitter. Windows peut la ranger derrière la petite flèche : faites-la glisser sur la barre des tâches pour la garder visible.
 - **Focus proposé.** Quand un jeu reconnu démarre, Velox propose le Focus dans sa fenêtre, ou par une notification si elle est réduite. Rien ne s’active sans votre accord.
+- **Vos propres jeux.** Velox reconnaît 49 jeux. Pour ajouter n’importe quel programme, choisissez-le dans **Focus** et activez **Proposer au lancement**. Vous pouvez aussi désactiver la proposition pour un jeu précis. Velox retient la durée et la limitation choisies pour chacun.
+- **Lancer avec Windows.** Cette option, désactivée au départ, démarre Velox caché près de l’horloge. Aucun test ne se lance tant que vous n’ouvrez pas la fenêtre.
 - **Rapport prêt.** Une notification résume la session quand elle se termine pendant que la fenêtre est réduite.
 
 L’icône et les propositions sont activées au départ. Vous pouvez les désactiver dans **Paramètres → Application**, où se trouve aussi le choix de la langue, français ou anglais.
@@ -84,9 +97,11 @@ Le fichier `dist/Velox.exe` contient l’interface et ses ressources. Vous pouve
 
 - `npm run build` génère le dossier `site/` intégré par Go. Lancez cette commande avant tout appel direct à `go test` ou à `go build`.
 - `npm test` reconstruit l’interface et lance les tests JavaScript et Go. Les tests simulent les opérations privilégiées et les réponses ICMP.
-- Après la compilation, `python tests/layout.py` contrôle la visibilité des commandes et la pagination avec Playwright pour Python et Chromium. Le test simule la fenêtre Windows. Ajoutez `guided` pour le comparatif guidé, `background` pour le diagnostic de la box, le suivi et les propositions de jeu, ou `english` pour toute l’interface anglaise.
+- Après la compilation, `python tests/layout.py` contrôle la visibilité des commandes et la pagination avec Playwright pour Python et Chromium. Le test simule la fenêtre Windows. Ajoutez `guided` pour le comparatif guidé, `background` pour le diagnostic de la box, le suivi et les propositions de jeu, `extras` pour vos jeux, les causes des pics, le Wi-Fi et le dossier, ou `english` pour toute l’interface anglaise.
+- `python tools/captures.py` refait les images de `docs/` avec des données inventées.
 - Les textes s’écrivent en français dans `web/`. Leur traduction se trouve dans `web/en.json`. La compilation s’arrête et indique les textes sans traduction. Côté Go, `say("…", "…")` reçoit les deux langues.
 - `npm run release -- 1.7.0` prépare une version : numéro, ressources Windows, documentation et binaire de référence compilé avec la version de Go du workflow. Cette commande ne commite et ne publie rien.
+- `npm run winget` prépare les fichiers winget de la version publiée dans `dist/winget`, sans les envoyer. La commande demande un fichier `LICENSE`.
 - `npm run windows` reconstruit l’interface et compile l’exécutable x64. Les ressources d’icône et de manifeste sont incluses dans `rsrc_windows_amd64.syso`. Après modification de `winres/`, régénérez ce fichier avec `go-winres make --arch amd64` (version 0.3.3).
 
 ## Fonctionnement et confidentialité
@@ -107,11 +122,13 @@ Velox envoie aussi quelques pings en dehors des tests. Vous pouvez désactiver c
 | Suivi des heures difficiles | `1.1.1.1` et votre box | cinq par minute | désactivé |
 | Analyse du trafic, si un jeu ou l’application du Focus échange avec un serveur | serveur de jeu | cinq au plus par analyse | à votre demande |
 
+Pendant une session, Velox lit aussi les compteurs de données de Windows pour expliquer les pics : ce sont deux totaux, envoi et réception, sans détail par programme. La fenêtre Wi-Fi lit le signal, la bande et le débit de la liaison. Elle ne lit pas le nom du réseau. Tant qu’elle est ouverte, elle envoie un ping par seconde à la box.
+
 L’adresse du serveur de jeu n’est ni affichée ni conservée. Le suivi garde 14 jours de mesures dans `%LOCALAPPDATA%\Velox\suivi.json`, que **Effacer** supprime. Le choix de la langue se trouve dans `langue.txt`, au même endroit.
 
 ## Désinstaller
 
-Quittez Velox, supprimez `Velox.exe` et ses anciennes versions `.bak`, puis le dossier `%LOCALAPPDATA%\Velox` pour effacer l’historique et les réglages. Velox n’installe aucun service et ne se lance pas au démarrage de Windows.
+Si vous avez activé **Lancer avec Windows**, désactivez d’abord cette option dans **Paramètres → Application**. Quittez Velox, supprimez `Velox.exe` et ses anciennes versions `.bak`, puis le dossier `%LOCALAPPDATA%\Velox` pour effacer l’historique et les réglages. Velox n’installe aucun service.
 
 ## Repères dans le dépôt
 
@@ -125,12 +142,16 @@ Quittez Velox, supprimez `Velox.exe` et ses anciennes versions `.bak`, puis le d
 | `monitor.go`, `link.go` | Rapport de session et type de connexion |
 | `router.go`, `hours.go` | Diagnostic de la box et suivi des heures difficiles |
 | `tray.go`, `tray_windows.go`, `background.go` | Icône près de l’horloge et propositions de Focus |
+| `cause.go`, `wifi.go`, `wifi_windows.go` | Causes des pics et état du Wi-Fi |
+| `startup.go`, `startup_windows.go` | Lancement avec Windows |
+| `web/games.js`, `web/dossier.js` | Vos jeux et dossier pour le fournisseur |
 | `language.go`, `web/en.json`, `tools/translate.mjs` | Version anglaise |
 | `inspect.go`, `inspect_windows.go` | Analyse du trafic et vérification du marquage |
 | `update.go`, `update_windows.go`, `replace.go` | Détection des versions, téléchargement et remplacement avec sauvegarde |
 | `provenance.go`, `signing/` | Validation de la signature et racines publiques Sigstore |
 | `preview.go` | Aperçu hors Windows sans accès aux processus locaux |
 | `tests/`, `*_test.go` | Tests automatisés, lancés à chaque envoi sur `main` |
-| `tools/release.mjs` | Préparation d’une version |
+| `tools/release.mjs`, `tools/winget.mjs` | Préparation d’une version et des fichiers winget |
+| `tools/captures.py`, `docs/` | Images de cette page |
 
 Sur Linux ou macOS, après `npm run build`, la commande `go run .` démarre l’aperçu web sur le port 3000 de toutes les interfaces réseau. Utilisez un réseau de confiance. Pour proposer les téléchargements personnalisés, le serveur d’aperçu attend une archive de distribution `../release/base.zip` contenant le dossier `Velox/` sans profil utilisateur. Cette archive est facultative pour tester le panneau ou compiler la version Windows.

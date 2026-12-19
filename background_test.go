@@ -274,3 +274,46 @@ func TestMainPeer(t *testing.T) {
 		}
 	}
 }
+
+func TestOwnGames(t *testing.T) {
+	open := []string{"cs2.exe", "javaw.exe", "dota2.exe"}
+	s := &session{list: func() ([]string, error) { return open, nil }}
+	d := &Desktop{s: s}
+	d.SetOptions(desktopOptions{Suggest: true, Games: []string{"JavaW.exe", `..\evil.exe`, "svchost.exe"}, Skip: []string{"CS2.exe"}, Up: -5})
+	if len(s.options.Games) != 1 || s.options.Up != 0 {
+		t.Fatal(s.options)
+	}
+	if !s.plays("javaw.exe") || !s.plays("cs2.exe") || s.plays("notepad.exe") {
+		t.Fatal("games of the user")
+	}
+	seen := map[string]bool{}
+	first := s.spotGames(seen)
+	if first != "javaw.exe" && first != "dota2.exe" {
+		t.Fatal(first)
+	}
+	// A game already open is not proposed again when the user changes the lists,
+	// and a refused game is no longer pending.
+	open = append(open, "notepad.exe")
+	s.spotGames(seen)
+	d.SetOptions(desktopOptions{Suggest: true, Games: []string{"notepad.exe"}, Skip: []string{first}})
+	if got := s.spotGames(seen); got != "" || s.game != "" {
+		t.Fatal(got, s.game)
+	}
+	// It is at its next start.
+	open = open[:3]
+	s.spotGames(seen)
+	open = append(open, "notepad.exe")
+	if got := s.spotGames(seen); got != "notepad.exe" {
+		t.Fatal(got)
+	}
+	if gameTitle("cs2.exe") != "Counter-Strike 2" || gameTitle("javaw.exe") != "javaw" || gameTitle(".exe") != ".exe" {
+		t.Fatal("titles")
+	}
+	many := make([]string, 100)
+	for i := range many {
+		many[i] = "jeu" + string(rune('a'+i%26)) + ".exe"
+	}
+	if d.SetOptions(desktopOptions{Games: many}); len(s.options.Games) != maxGames {
+		t.Fatal(len(s.options.Games))
+	}
+}

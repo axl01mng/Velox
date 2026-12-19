@@ -6,16 +6,18 @@ import {makePing} from './ping.js';
 import {cap,advice,grade,originText,resultText} from './latency.js';
 import {watchRouter} from './router.js';
 import {initHours} from './hours.js';
+import {apps,catalogName,gameOrder,games,makeGames} from './games.js';
+import {initWifi} from './wifi.js';
+import {initDossier} from './dossier.js';
 import {csv as csvStyle,lang,locale} from './locale.js';
 import {initSessions} from './sessions.js';
 import {initCompare} from './compare.js';
 import {cleanExtra,initTraffic,validExtra} from './traffic.js';
 import {clock,count,day,esc} from './text.js';
-import {apps,games} from '../assets/catalog.json';
-import {LayoutDashboard, SlidersHorizontal, History, Settings, Gauge, Zap, ChevronDown, Pause, Play, Info, ArrowLeft, ArrowDown, ArrowUp, Activity, AudioLines, Gamepad2, MonitorPlay, Globe, MonitorDown, Trash2, Download, X, Cloud, HardDrive, FolderSync, RefreshCw, Square, CircleCheck, Monitor, ShieldCheck, Lightbulb, Image, PackageOpen, Crosshair, Search, AppWindow, Copy, Plus, ScanSearch, ChartLine, Scale, CalendarClock, Router} from 'lucide';
+import {LayoutDashboard, SlidersHorizontal, History, Settings, Gauge, Zap, ChevronDown, Pause, Play, Info, ArrowLeft, ArrowDown, ArrowUp, Activity, AudioLines, Gamepad2, MonitorPlay, Globe, MonitorDown, Trash2, Download, X, Cloud, HardDrive, FolderSync, RefreshCw, Square, CircleCheck, Monitor, ShieldCheck, Lightbulb, Image, PackageOpen, Crosshair, Search, AppWindow, Copy, Plus, ScanSearch, ChartLine, Scale, CalendarClock, Router, Printer, Wifi} from 'lucide';
 import {median,jitter,plans,throughput,variations} from './probe.js';
 import {spark,drawChart,fmt,time} from './graph.js';
-const icons={LayoutDashboard,SlidersHorizontal,History,Settings,Gauge,Zap,ChevronDown,Pause,Play,Info,ArrowLeft,ArrowDown,ArrowUp,Activity,AudioLines,Gamepad2,MonitorPlay,Globe,MonitorDown,Trash2,Download,X,Cloud,HardDrive,FolderSync,RefreshCw,Square,CircleCheck,Monitor,ShieldCheck,Lightbulb,Image,PackageOpen, Crosshair, Search, AppWindow, Copy, Plus, ScanSearch, ChartLine, Scale, CalendarClock, Router};
+const icons={LayoutDashboard,SlidersHorizontal,History,Settings,Gauge,Zap,ChevronDown,Pause,Play,Info,ArrowLeft,ArrowDown,ArrowUp,Activity,AudioLines,Gamepad2,MonitorPlay,Globe,MonitorDown,Trash2,Download,X,Cloud,HardDrive,FolderSync,RefreshCw,Square,CircleCheck,Monitor,ShieldCheck,Lightbulb,Image,PackageOpen, Crosshair, Search, AppWindow, Copy, Plus, ScanSearch, ChartLine, Scale, CalendarClock, Router, Printer, Wifi};
 const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q));
 const icon=name=>'<svg class="'+name.toLowerCase()+'" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+icons[name].map(([tag,attr])=>'<'+tag+' '+Object.entries(attr).map(([k,v])=>k+'="'+v+'"').join(' ')+'/>').join('')+'</svg>';
 $$('[data-i]').forEach(el=>el.outerHTML=icon(el.dataset.i));
@@ -55,15 +57,18 @@ if(config.profile===0&&config.rate===500&&config.auto===undefined)config={...con
 let proposed=null,confirmed=null;
 
 const prefs={auto:!navigator.connection?.saveData,limited:!!navigator.connection?.saveData,live:true,history:true,tray:true,keep:false,suggest:true,watch:false,...read('prefs',{})};
+// The helpers below only run once every constant of this file exists.
+const myGames=makeGames({read,save,changed:()=>syncOptions()});
 // Go keeps working while the window sleeps: it must know these choices.
-const syncOptions=()=>desktop?.SetOptions?.({tray:!!prefs.tray,keep:!!prefs.tray&&!!prefs.keep,suggest:!!prefs.suggest,watch:!!prefs.watch});
-syncOptions();
+const best=key=>Math.round(Math.max(0,...history.map(h=>h[key]||0))*1000);
+const syncOptions=()=>desktop?.SetOptions?.({tray:!!prefs.tray,keep:!!prefs.tray&&!!prefs.keep,suggest:!!prefs.suggest,watch:!!prefs.watch,up:best('up'),down:best('down'),...myGames.options()});
 reduceMotion(prefs.reduce);
 const transitionTo=initMotion();
 let history=read('history',[]);
 if(!Array.isArray(history))history=[];
 history=history.filter(h=>h && Number.isFinite(h.t)&&[...metrics.map(m=>m[0]),"loadedUp","loadedDown"].every(k=>h[k]==null||Number.isFinite(h[k]))&&(+h.profile>=0&&+h.profile<profiles.length&&Number.isInteger(h.profile))).slice(0,100);
-let active=false,changing=false,until=0,controller=null,monitor=null,timeoutId=0,timer=0,failed=false,firstRun=true,appError='';
+syncOptions();
+let active=false,changing=false,until=0,controller=null,monitor=null,timeoutId=0,timer=0,failed=false,firstRun=true,quiet=false,appError='';
 let data={down:null,up:null,ping:null,jitter:null},samples={down:[],up:[],ping:[],jitter:[]},points=[],last=null;
 const elMetrics=$('#metrics'),dialog=$('#dialog');
 if(desktop){
@@ -181,7 +186,7 @@ function addPoint(v,phase='idle'){
 let liveFailures=0;
 function schedule(delay=2000){
   clearTimeout(timer);
-  if(!prefs.live||changing||controller||document.hidden||!navigator.onLine||$('#accueil').hidden)return;
+  if(!prefs.live||changing||controller||quiet||document.hidden||!navigator.onLine||$('#accueil').hidden)return;
   timer=setTimeout(async()=>{
     if(monitor)return;
     const c=monitor=new AbortController();
@@ -252,7 +257,7 @@ function loadInfo(){
   const note=isPartial(last)?'<div class="partialNote">'+icon('Info')+'Test partiel · Certaines mesures manquent.</div>':'';
   modal(last?'Bilan du test':'Ping pendant les transferts',note+score+where+report+
     (last?'<div class="summary">'+symbol('Activity','#2fd6a4')+'<div><b>'+sourceName(last.source||'http')+' · Au repos · '+fmt(last.ping)+' ms</b><small>En réception · '+show(last.loadedDown,n('samplesDown'))+'</small><small>En envoi · '+show(last.loadedUp,n('samplesUp'))+'</small><small>'+count(n('missed'),'sonde')+' sans réponse · '+time(last.t)+'</small></div></div>':'')+
-    '<p>'+advice(last).replace(/^Test partiel[.] /,'')+'</p><p class="sm">Le test compare la latence médiane au repos et pendant les transferts vers Cloudflare. Le ping sur un serveur de jeu peut être différent.</p>',btn('close','Fermer')+(last?btn('copyResult','Copier','Copy'):'')+btn('configure','Optimisation','SlidersHorizontal','primary'));
+    '<p>'+advice(last).replace(/^Test partiel[.] /,'')+'</p><p class="sm">Le test compare la latence médiane au repos et pendant les transferts vers Cloudflare. Le ping sur un serveur de jeu peut être différent.</p>',btn('close','Fermer')+(last?btn('copyResult','Copier','Copy'):'')+(last?.link?.kind==='wifi'&&desktop?.Wifi?btn('wifi','Wi-Fi','Wifi'):'')+btn('configure','Optimisation','SlidersHorizontal','primary'));
   $$('.report>div').forEach((v,i)=>appear(v,i*28));
 }
 const testName=h=>h.quick?'Rapide':h.kind==='limited'?'Limité':'Complet';
@@ -317,6 +322,7 @@ async function test(quick=false){
   try{
     dismiss();testState(0);connection();
     const link=await desktop?.Link?.().catch(()=>null);
+    const wifi=link?.kind==='wifi'&&!quick?await desktop.Wifi?.().catch(()=>null):null;
     if(signal.aborted)return;
     await probe.choose(signal,true);
     if(!quick&&desktop?.Router)near=watchRouter(()=>desktop.Router(),signal);
@@ -355,8 +361,8 @@ async function test(quick=false){
     }
     const box=await near?.stop();
     if(signal.aborted)return;
-    last={...data,focus,box,source:probe.mode,missed:missed+load.down.missed+load.up.missed,loadedUp:load.up.loaded,loadedDown:load.down.loaded,samplesUp:load.up.count,samplesDown:load.down.count,ping:median(values),jitter:jitter(values),quick,kind,link:link?.kind?link:undefined,brief:!load.down.conclusive||!load.up.conclusive,t:Date.now(),active:active&&onStart,mixed:onStart!==active||originalEnd!==until||active&&Date.now()>=until,profile,game};
-    if(prefs.history){history=[last,...history].slice(0,100);save('history',history)}
+    last={...data,focus,box,source:probe.mode,missed:missed+load.down.missed+load.up.missed,loadedUp:load.up.loaded,loadedDown:load.down.loaded,samplesUp:load.up.count,samplesDown:load.down.count,ping:median(values),jitter:jitter(values),quick,kind,link:link?.kind?link:undefined,wifi:wifi?.state==='ok'?wifi:undefined,brief:!load.down.conclusive||!load.up.conclusive,t:Date.now(),active:active&&onStart,mixed:onStart!==active||originalEnd!==until||active&&Date.now()>=until,profile,game};
+    if(prefs.history){history=[last,...history].slice(0,100);save('history',history);syncOptions()}
     completed=true;renderHistory();renderLoaded();showConfig();
     const partial=isPartial(last);
     const fallback=probe.fallback?' · ICMP indisponible, mesure HTTP':'';
@@ -429,7 +435,7 @@ async function detectApps(){
 const options=(a,fn)=>a.map(v=>'<option value="'+v+'">'+fn(v)+'</option>').join('');
 $('#mode').innerHTML=options([0,1,2],v=>profiles[v].name);
 $('#duration').innerHTML=options(durations,minutes);
-$('#game').innerHTML=options(games.map((_,i)=>i),i=>games[i][0]);
+$('#game').innerHTML=options(gameOrder,i=>games[i][0]);
 $('#detect').hidden=$('#detectionNote').hidden=!native;
 $('#rate').innerHTML='<option value="auto">Automatique</option>'+options(rates,mb);
 $('#profiles').innerHTML=profiles.map(({icon:ic,name,color},i)=>'<button class="profile" style="--accent:'+color+'" data-action="profile" data-profile="'+i+'">'+icon(ic)+name+'<span class="radio"></span></button>').join('');
@@ -567,6 +573,7 @@ function settings(){
     (desktop?'<label class="switchRow"><span><strong>Langue</strong><small>Language</small></span><span class="pick"><select id="pref-lang"><option value="fr" lang="fr">Français</option><option value="en" lang="en">English</option></select>'+icon('ChevronDown')+'</span></label>'+
     row('tray','Icône près de l’horloge','Latence en direct et arrêt du Focus. Un ping toutes les 5 secondes.')+
     row('keep','Rester actif après la fermeture','La croix cache la fenêtre. Pour quitter, clic droit sur l’icône.')+
+    row('startup','Lancer avec Windows','Velox démarre caché, près de l’horloge.')+
     row('suggest','Proposer le Focus','Quand un jeu reconnu démarre. Rien ne s’active sans votre accord.'):'')+
     row('reduce','Réduire les animations','Le réglage de réduction des mouvements du système est toujours respecté.')+
     '<div class="localImage">'+btn('upload','Changer le fond','Image')+'<button class="link" data-action="resetArt">Fond d’origine</button></div><p class="sm">Image stockée localement · PNG, JPG ou WebP (3 Mo max.).</p>'+
@@ -580,17 +587,34 @@ function settings(){
   };
   if(!desktop)return;
   $('#pref-lang').value=lang;
-  const tray=$('#pref-tray'),keep=$('#pref-keep');
-  (tray.onchange=()=>{keep.disabled=!tray.checked;if(!tray.checked)keep.checked=false})();
+  const tray=$('#pref-tray'),keep=$('#pref-keep'),startup=$('#pref-startup');
+  // Without the icon, a hidden Velox would be impossible to find.
+  let known=false;
+  (tray.onchange=()=>{
+    keep.disabled=!tray.checked;startup.disabled=!tray.checked||!known;
+    if(!tray.checked)keep.checked=startup.checked=false;
+  })();
+  startup.dataset.state='';
+  desktop.Startup?.().then(state=>{
+    if(state==='unavailable')return;
+    known=true;startup.dataset.state=state;startup.checked=state==='on'&&tray.checked;tray.onchange();
+    if(state==='blocked')startup.closest('label').querySelector('small').textContent='Bloqué par Windows. Autorisez Velox dans Paramètres Windows → Applications → Démarrage.';
+  }).catch(()=>{});
 }
 function setOption(values){Object.assign(prefs,values);save('prefs',prefs);syncOptions()}
 async function saveSettings(){
   for(const id of ['reduce','auto','history','limited','tray','keep','suggest'])if($('#pref-'+id))prefs[id]=$('#pref-'+id).checked;
-  const wanted=$('#pref-lang')?.value;
+  const wanted=$('#pref-lang')?.value,startup=$('#pref-startup'),before=startup?.dataset.state;
+  let refused=false;
+  if(before&&startup.checked!==(before==='on')){
+    const state=await desktop.SetStartup(startup.checked).catch(()=>'');
+    refused=state!==(startup.checked?'on':'off');
+  }
   reduceMotion(prefs.reduce);syncOptions();
   if(!controller)testState();
   setLive($('#pref-live').checked);renderHistory();dialog.close();
-  notify(storage?'Paramètres enregistrés.':'Stockage local indisponible.',3300,storage?'ok':'info');
+  if(refused)notify('Windows n’a pas accepté le lancement automatique. Vérifiez Paramètres Windows → Applications → Démarrage.',7000);
+  else notify(storage?'Paramètres enregistrés.':'Stockage local indisponible.',3300,storage?'ok':'info');
   if(!wanted||wanted===lang)return;
   if(controller||changing){notify('Terminez le test avant de changer de langue.');return}
   try{
@@ -607,7 +631,7 @@ function recap(){
 }
 function chooseGame(){
   if(config.profile!==0)return '';
-  return '<label class="formfield">Jeu prioritaire (facultatif)<div class="pick"><select id="quickGame">'+options(games.map((_,i)=>i),i=>games[i][0])+'</select>'+icon('ChevronDown')+'</div></label>';
+  return '<label class="formfield">Jeu prioritaire (facultatif)<div class="pick"><select id="quickGame">'+options(gameOrder,i=>games[i][0])+'</select>'+icon('ChevronDown')+'</div></label>';
 }
 function quickGame(){
   const el=$('#quickGame');
@@ -676,6 +700,8 @@ async function status(initial=false){
   if(!native||changing)return;
   try{
     const s=await api('status');if(changing||version!==stateVersion)return;
+    const woke=quiet&&!s.quiet;quiet=!!s.quiet;
+    if(woke&&!initial)begin();
     if(desktop&&initial){
       connectedToDesktop=true;
       if(s.openFocus){window.history.replaceState(null,'','#focus');route()}
@@ -710,9 +736,9 @@ async function switchState(action){
 let offered='';
 function offerGame(exe){
   if(!exe){offered='';return}
-  if(exe===offered||document.hidden||dialog.open||controller||active||changing)return;
+  if(exe===offered||quiet||document.hidden||dialog.open||controller||active||changing)return;
   offered=exe;desktop.GameSeen?.();
-  const name=games.slice(1).find(g=>g.slice(1).some(n=>n.toLowerCase()===exe.toLowerCase()))?.[0]||exe;
+  const name=catalogName(exe)||exe.replace(/\.exe$/i,'');
   focusGame.target=exe;
   notify(name+' est ouvert. Activer le Focus ?',20000,'info',{action:'focusGame',label:'Choisir'});
 }
@@ -734,7 +760,7 @@ async function applyBoost(action){
   try{
     const s=await switchState(action);
     if(appError)displayError(s.error);
-    else if(active)notify((focusActive?'Focus activé · '+focusActive.focus:'Boost activé')+' · '+minutes(s.config.duration),4800,'ok');
+    else if(active){if(focusActive)focusMode.remember();notify((focusActive?'Focus activé · '+focusActive.focus:'Boost activé')+' · '+minutes(s.config.duration),4800,'ok')}
     else notify((wasFocus?'Focus arrêté.':'Boost arrêté.')+' Règles retirées.',4800,'ok');
   }catch{appError='session';active=false;focusActive=null;displayError(appError)}
   finally{
@@ -744,9 +770,12 @@ async function applyBoost(action){
   }
 }
 const focusMode=initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,notify,
-  getState:()=>({active,changing,focus:focusActive,last,marking,extra:config.extra||[]}),propose:s=>{proposed=s}});
+  getState:()=>({active,changing,focus:focusActive,last,marking,extra:config.extra||[]}),propose:s=>{proposed=s},
+  myGames,suggesting:()=>!!prefs.suggest,suggest:()=>{setOption({suggest:true});notify('Les propositions de Focus sont de nouveau activées.')}});
 const sessions=initSessions({desktop,modal,btn,icon,read,save,notify,copy:copyText});
 const hours=initHours({desktop,modal,btn,icon,symbol,prefs,notify,copy:copyText,$,change:setOption});
+const wifi=initWifi({desktop,modal,btn,$});
+const dossier=initDossier({desktop,modal,btn,read,save,version,notify,$,history:()=>history,sessions:()=>sessions.latest()});
 const traffic=initTraffic({desktop,modal,btn,icon,symbol,apps,games,notify,$,
   getConfig:()=>config,blocked:()=>active||changing,
   setExtra:list=>{config.extra=list;commit()},
@@ -777,13 +806,13 @@ const actions={
   dismiss,
   tips:()=>modal('Conseil réseau',$('#diag p').outerHTML+'<p>'+$('#detectionNote').textContent+'</p>'+
     ($('#gameField').hidden?'':'<p>'+$('#gameDescription').textContent+'</p>')+
-    '<p>'+autoLabel()+'</p><p>'+$('#saveInfo').textContent+'</p>',btn('close','Compris','','primary')),
+    '<p>'+autoLabel()+'</p><p>'+$('#saveInfo').textContent+'</p>',(desktop?.Wifi?btn('wifi','Wi-Fi','Wifi'):'')+btn('close','Compris','','primary')),
   rules:()=>modal('Règles temporaires','<p>'+$('#focusInfo').textContent+'</p>'+
     $$('#focus .diag p').map(p=>p.outerHTML).join('')+'<p>'+$('#focusLimitInfo').textContent+'</p><p>'+$('#focusFoot').textContent+'</p>',btn('close','Compris','','primary')),
   refreshFocus:focusMode.refresh,startFocus:focusMode.confirm,stopFocus:()=>applyBoost('stop'),source:sourceInfo,
   boost,settings,windows:windowsInfo,profiles:showProfiles,loadInfo,detect:detectApps,
   copyResult:()=>last&&copyText(resultText(last,sourceName(last.source||'http'))),
-  sessions:()=>{dismiss();sessions.show()},copySession:()=>sessions.copy(),eraseSessions:()=>sessions.erase(),
+  sessions:()=>{dismiss();sessions.show()},copySession:()=>sessions.copy(),moments:()=>sessions.moments(),sessionBack:()=>sessions.back(),eraseSessions:()=>sessions.erase(),
   traffic:()=>traffic.ask(),startTraffic:()=>traffic.start(),limitApp:el=>traffic.limit(el),moreApps:()=>traffic.pick(),saveExtra:()=>traffic.saveExtra(),
   compare:()=>comparing.ask(),startCompare:()=>comparing.start(),
   upload:()=>$('#customArt').click(),
@@ -796,7 +825,7 @@ const actions={
   metric:el=>{const [id,label,unit,,,desc]=metrics.find(m=>m[0]===el.dataset.id);modal(label,'<p>'+desc+'</p><p>Valeur actuelle · '+fmt(data[id])+' '+unit+'</p>',btn('close','Compris','','primary'))},
   pause:()=>setLive(!prefs.live),
   save:saveSettings,
-  export:exportCSV,
+  export:()=>{dismiss();dossier.ask()},exportCSV:()=>{dialog.close();exportCSV()},printDossier:()=>dossier.print(),wifi:()=>wifi.show(),
   hours:()=>{dismiss();hours.show()},copyHours:()=>hours.copy(),eraseHours:()=>hours.erase(),
   focusGame:()=>{dismiss();focusGame()},
   tab:el=>showTab(el.dataset.tab),
@@ -819,7 +848,7 @@ window.onhashchange=route;
 window.addEventListener('offline',()=>{controller?.abort();pauseMonitor();failed=false;clearPing();probe.reset();connection()});
 window.addEventListener('online',()=>{probe.reset();liveFailures=0;connection();schedule(0)});
 function begin(){
-  if(document.hidden)return;
+  if(document.hidden||quiet)return;
   if(!$('#focus').hidden){firstRun=false;return;}
   if(firstRun&&prefs.auto&&!active&&!$('#accueil').hidden&&navigator.onLine&&!controller)test(true);
   else schedule(0);
@@ -828,14 +857,16 @@ function begin(){
 try{if(sessionStorage.getItem('velox.reload')){sessionStorage.removeItem('velox.reload');firstRun=false}}catch{}
 document.addEventListener('visibilitychange',()=>{pauseMonitor();if(document.hidden)controller?.abort();begin();if(native&&!document.hidden)status()});
 if(native){
-  if(desktop)updates=initUpdates({desktop,modal,icon,read,save,notify,isBusy:()=>!!controller||changing||active});
+  if(desktop)updates=initUpdates({desktop,modal,icon,read,save,notify,isBusy:()=>!!controller||changing||active||quiet});
   else $('#download').innerHTML=icon('Monitor')+'Velox '+version+' · Windows';
   status(true).then(begin);
   // Opened from the icon near the clock, or from one of its notifications.
   window.runtime?.EventsOn?.('wake',async reason=>{
     const s=await desktop.Status().catch(()=>null);
+    quiet=false;firstRun=firstRun&&reason!=='notice';
     if(reason==='notice'&&s?.game&&!s.active){offered=s.game;desktop.GameSeen?.();focusGame(s.game)}
-    else status();
+    else await status();
+    begin();
   });
   async function check(){await status();setTimeout(check,active?2000:7000)}
   setTimeout(check,3000);setInterval(updateClock,1000);

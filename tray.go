@@ -37,14 +37,7 @@ func (t trayState) name() string {
 	if t.Focus == "" {
 		return "Boost"
 	}
-	name := t.Focus
-	if game := gameName(name); game != "" {
-		name = game
-	}
-	if len(name) > 4 && strings.EqualFold(name[len(name)-4:], ".exe") {
-		name = name[:len(name)-4]
-	}
-	return "Focus " + name
+	return "Focus " + gameTitle(t.Focus)
 }
 
 // Seven-segment digits stay sharp at any size. Bits: top, top right, bottom

@@ -12,9 +12,25 @@ type desktopOptions struct {
 	Keep    bool `json:"keep"`    // closing the window keeps Velox running
 	Suggest bool `json:"suggest"` // offer the Focus when a known game starts
 	Watch   bool `json:"watch"`   // measure one minute after the other
+	// Programs that the user treats as games, and known games to leave alone.
+	Games []string `json:"games"`
+	Skip  []string `json:"skip"`
+	// Best speeds that the tests measured, in kbit/s, or 0.
+	Up   int64 `json:"up"`
+	Down int64 `json:"down"`
+}
+
+const maxGames = 64
+
+func anyName(list []string, exe string) bool {
+	return slices.ContainsFunc(list, func(name string) bool { return strings.EqualFold(name, exe) })
 }
 
 func (d *Desktop) SetOptions(o desktopOptions) {
+	refused := func(name string) bool { return !focusName(name) }
+	o.Games, o.Skip = slices.DeleteFunc(o.Games, refused), slices.DeleteFunc(o.Skip, refused)
+	o.Games, o.Skip = o.Games[:min(maxGames, len(o.Games))], o.Skip[:min(maxGames, len(o.Skip))]
+	o.Up, o.Down = max(0, o.Up), max(0, o.Down)
 	d.s.Lock()
 	d.s.options = o
 	if !o.Suggest {
@@ -48,11 +64,33 @@ func gameName(exe string) string {
 	return ""
 }
 
-// spotGames remembers which known games run, and proposes each new one once.
+// gameTitle also names the games that the user added.
+func gameTitle(exe string) string {
+	if name := gameName(exe); name != "" {
+		return name
+	}
+	return trimExe(exe)
+}
+func trimExe(name string) string {
+	if n := len(name) - 4; n > 0 && strings.EqualFold(name[n:], ".exe") {
+		return name[:n]
+	}
+	return name
+}
+
+// plays tells whether a program is a game, for the catalog or for the user.
+func (s *session) plays(exe string) bool {
+	s.Lock()
+	defer s.Unlock()
+	return gameName(exe) != "" || anyName(s.options.Games, exe)
+}
+
+// spotGames remembers which programs run, and proposes each new game once. A
+// program already open when the user adds it waits for its next start.
 // It never starts anything.
 func (s *session) spotGames(running map[string]bool) (proposed string) {
 	s.Lock()
-	on := s.options.Suggest
+	on, games, skip := s.options.Suggest, s.options.Games, s.options.Skip
 	s.Unlock()
 	if !on || s.list == nil {
 		clear(running)
@@ -64,9 +102,10 @@ func (s *session) spotGames(running map[string]bool) (proposed string) {
 	}
 	now := map[string]string{}
 	for _, exe := range names {
-		if gameName(exe) != "" {
-			now[strings.ToLower(exe)] = exe
-		}
+		now[strings.ToLower(exe)] = exe
+	}
+	wanted := func(exe string) bool {
+		return (gameName(exe) != "" || anyName(games, exe)) && !anyName(skip, exe)
 	}
 	s.Lock()
 	defer s.Unlock()
@@ -75,7 +114,7 @@ func (s *session) spotGames(running map[string]bool) (proposed string) {
 			delete(running, key)
 		}
 	}
-	if s.game != "" && now[strings.ToLower(s.game)] == "" {
+	if s.game != "" && (now[strings.ToLower(s.game)] == "" || !wanted(s.game)) {
 		s.game = ""
 	}
 	for key, exe := range now {
@@ -83,7 +122,7 @@ func (s *session) spotGames(running map[string]bool) (proposed string) {
 			continue
 		}
 		running[key] = true
-		if !s.state.Active && !s.closing && proposed == "" {
+		if wanted(exe) && !s.state.Active && !s.closing && proposed == "" {
 			s.game, proposed = exe, exe
 		}
 	}

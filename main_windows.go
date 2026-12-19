@@ -55,7 +55,7 @@ func powershell(script string) bool {
 }
 
 // Reopening Velox brings back the same session, including an active timer.
-func instance() syscall.Handle {
+func instance(hidden bool) syscall.Handle {
 	kernel := syscall.NewLazyDLL("kernel32.dll")
 	h, _, err := kernel.NewProc("CreateEventW").Call(0, 0, 0, uintptr(unsafe.Pointer(wide("Local\\VeloxPanel_89b73075"))))
 	if h == 0 {
@@ -63,7 +63,9 @@ func instance() syscall.Handle {
 		return 0
 	}
 	if err == syscall.ERROR_ALREADY_EXISTS {
-		activateWindow()
+		if !hidden {
+			activateWindow()
+		}
 		syscall.CloseHandle(syscall.Handle(h))
 		return 0
 	}
@@ -139,7 +141,8 @@ func scanKnown() (detection, error) {
 }
 
 func main() {
-	if len(os.Args) > 1 {
+	hidden := len(os.Args) == 2 && os.Args[1] == hiddenFlag
+	if len(os.Args) > 1 && !hidden {
 		if len(os.Args) != 4 {
 			return
 		}
@@ -161,12 +164,12 @@ func main() {
 	if err == nil {
 		startLanguage(filepath.Join(base, "Velox", languageFile), systemLanguage())
 	}
-	event := instance()
+	event := instance(hidden)
 	if event == 0 {
 		return
 	}
 	defer syscall.CloseHandle(event)
-	file, err := os.Executable()
+	file, err := ownFile()
 	if err != nil {
 		return
 	}
@@ -175,7 +178,7 @@ func main() {
 			return open("runas", file, fmt.Sprintf("%s %d %s", mode, port, nonce))
 		}
 	}
-	s := &session{scan: scanKnown, list: listApps, probe: echoPing, router: routerPing, host: hostPing, exchanged: exchanged, link: currentLink, launch: elevated("--session"), inspect: elevated("--inspect")}
+	s := &session{scan: scanKnown, list: listApps, probe: echoPing, router: routerPing, host: hostPing, exchanged: exchanged, carried: carried, link: currentLink, wifi: currentWifi, launch: elevated("--session"), inspect: elevated("--inspect")}
 	if b, err := os.ReadFile(filepath.Join(filepath.Dir(file), "profil.json")); err == nil && len(b) < 1024 {
 		var config settings
 		if json.Unmarshal(b, &config) == nil && config.valid() && config.Focus == "" {
@@ -188,7 +191,7 @@ func main() {
 			s.focusPlan = &plan
 		}
 	}
-	if err := runDesktop(s); err != nil {
+	if err := runDesktop(s, file, hidden); err != nil {
 		warn(say("Velox ne peut pas ouvrir sa fenêtre. Vérifiez que Microsoft Edge WebView2 est installé et à jour.", "Velox cannot open its window. Check that Microsoft Edge WebView2 is installed and up to date.") + "\n\n" + err.Error())
 	}
 }

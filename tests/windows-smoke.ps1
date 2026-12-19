@@ -43,6 +43,31 @@ function Test-VeloxWindow([string]$Expected) {
         if (-not $app.HasExited) { $app.Kill() }
     }
 }
+# Started with Windows: no window until the user asks for one.
+function Test-HiddenStart {
+    $app = Start-Process -FilePath $exe -ArgumentList '--hidden' -WorkingDirectory $root -PassThru
+    try {
+        $limit = (Get-Date).AddSeconds(15)
+        while ((Get-Date) -lt $limit) {
+            $app.Refresh()
+            if ($app.HasExited) { throw "Early exit ($($app.ExitCode))" }
+            if ($app.MainWindowHandle -ne 0) { throw 'The window must stay hidden' }
+            Start-Sleep -Milliseconds 300
+        }
+        $second = Start-Process -FilePath $exe -WorkingDirectory $root -PassThru
+        if (-not $second.WaitForExit(12000) -or $second.ExitCode -ne 0) { throw 'Second instance did not exit' }
+        $limit = (Get-Date).AddSeconds(30)
+        while ((Get-Date) -lt $limit -and $app.MainWindowHandle -eq 0) {
+            Start-Sleep -Milliseconds 400
+            $app.Refresh()
+        }
+        if ($app.MainWindowHandle -eq 0) { throw 'The window did not open on request' }
+        if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(15000)) { throw 'Window did not close' }
+        Write-Output 'Hidden start and opening on request confirmed.'
+    } finally {
+        if (-not $app.HasExited) { $app.Kill() }
+    }
+}
 # Without a saved choice, Velox follows the language of Windows: English here.
 $first = if ((Get-UICulture).TwoLetterISOLanguageName -eq 'fr') { 'Tableau de bord' } else { 'Dashboard' }
 Test-VeloxWindow $first
@@ -52,3 +77,5 @@ New-Item -ItemType Directory -Force -Path $data | Out-Null
 Set-Content -LiteralPath (Join-Path $data 'langue.txt') -Value 'fr' -Encoding ascii -NoNewline
 Set-Content -LiteralPath (Join-Path $root 'focus.json') -Value '{"preset":0,"minutes":30,"limit":true}' -Encoding ascii
 Test-VeloxWindow 'Mode Focus'
+Remove-Item -LiteralPath (Join-Path $root 'focus.json')
+Test-HiddenStart

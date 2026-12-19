@@ -361,7 +361,7 @@ func publicHost(a netip.Addr) bool {
 // reachServer pings the server of the Focus target or of a known game.
 func (s *session) reachServer(apps []tally, focus string) *gameServer {
 	for _, a := range apps {
-		if a.Peer == "" || (focus != "" && !strings.EqualFold(a.Name, focus)) || (focus == "" && gameName(a.Name) == "") {
+		if a.Peer == "" || (focus != "" && !strings.EqualFold(a.Name, focus)) || (focus == "" && !s.plays(a.Name)) {
 			continue
 		}
 		addr, err := netip.ParseAddr(a.Peer)

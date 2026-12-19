@@ -12,7 +12,7 @@ func windowsUpdates(quit func()) *updateService {
 	return &updateService{
 		client: &http.Client{CheckRedirect: redirect},
 		replace: func(data []byte, source string) error {
-			path, err := os.Executable()
+			path, err := ownFile()
 			if err != nil {
 				return err
 			}

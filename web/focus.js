@@ -1,5 +1,5 @@
 import {appear,pop} from './motion.js';
-import {apps,games} from '../assets/catalog.json';
+import {apps,catalogName,games} from './games.js';
 import {cap} from './latency.js';
 import {count as plural,esc} from './text.js';
 import {lang} from './locale.js';
@@ -12,10 +12,10 @@ const presets=[
  ...games.slice(1).map(g=>g.slice(0,2))
 ];
 const same=(a,b)=>a.toLowerCase()===b.toLowerCase();
-const targetName=s=>presets.find(p=>same(s,p[1]))?.[0]??apps.find(a=>same(a[1],s))?.[0]??s.replace(/\.exe$/i,'');
-const iconFor=name=>!name?'Monitor':games.slice(1).some(g=>g.slice(1).some(exe=>same(exe,name)))?'Gamepad2':presets.slice(2,5).some(p=>same(p[1],name))?'Globe':'AppWindow';
+const targetName=s=>catalogName(s)??presets.find(p=>same(s,p[1]))?.[0]??apps.find(a=>same(a[1],s))?.[0]??s.replace(/\.exe$/i,'');
 
-export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,notify,getState,propose}){
+export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,notify,getState,propose,myGames,suggesting,suggest}){
+  const iconFor=name=>!name?'Monitor':myGames.isGame(name)?'Gamepad2':presets.slice(2,5).some(p=>same(p[1],name))?'Globe':'AppWindow';
   let selected='',names=[],first=true,busy=false,error='',seq=0;
   let previousState='false|false|',filter='all';
   const filters=Array.from(document.querySelectorAll('#focusFilter button'));
@@ -25,9 +25,25 @@ export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,n
     filters.forEach(el=>el.setAttribute('aria-pressed',el===node));
     drawList();appear(list);
   };
-  const list=$('#focusList'),search=$('#focusSearch'),duration=$('#focusDuration'),limit=$('#focusLimit');
+  const list=$('#focusList'),search=$('#focusSearch'),duration=$('#focusDuration'),limit=$('#focusLimit'),offering=$('#focusOffer');
   duration.innerHTML=[15,30,60,120,240].map(d=>'<option value="'+d+'">'+minutes(d)+'</option>').join('');
   duration.value='60';
+  $('#focusOfferRow').hidden=!(native&&desktop);
+  offering.onchange=()=>{
+    const name=(getState().focus||options()).focus;
+    if(!name)return;
+    myGames.setOffer(name,offering.checked);
+    if(offering.checked&&!suggesting())suggest();
+    drawList(true);paint();
+  };
+  // Each program gets back the settings of its last Focus.
+  let restored=false;
+  function restore(){
+    const past=selected&&myGames.recall(selected);
+    if(!past&&!restored)return;
+    duration.value=past?past.minutes:60;limit.checked=past?past.limit:true;
+    restored=!!past;
+  }
   if(native){
     $('#focusInfo').textContent='Sélectionnez un programme ouvert dans votre session Windows. Les processus portant le même nom sont regroupés.';
     $('#focusPickerTitle').textContent='Applications ouvertes';
@@ -107,7 +123,7 @@ export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,n
         row.setAttribute('aria-pressed',String(same(name,selected)));
         row.disabled=active||changing;
         row.onclick=()=>{
-          selected=name;
+          selected=name;restore();
           for(const node of list.querySelectorAll('button'))node.setAttribute('aria-pressed',String(node===row));
           paint();
           pop(row.querySelector('.radio'));
@@ -134,6 +150,7 @@ export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,n
     summary.title=name;
     if(focus){duration.value=c.duration;limit.checked=!!limitedIn(c)}
     duration.disabled=limit.disabled=active||changing;
+    offering.disabled=!name||changing;offering.checked=!!name&&suggesting()&&myGames.offers(name);
     search.disabled=active||changing||busy;
     $('#refreshFocus').disabled=active||changing||busy;
     $('#refreshFocus').setAttribute('aria-busy',busy);
@@ -226,7 +243,12 @@ export function initFocus({native,desktop,api,icon,symbol,modal,btn,mb,minutes,n
   async function offer(name){
     selected=name;
     await refresh();
+    if(selected){restore();paint()}
     if(selected)confirm();
   }
-  return {sync,refresh,confirm,offer};
+  return {sync,refresh,confirm,offer,remember(){
+    if(!selected)return;
+    // From now on, these values belong to this program only.
+    myGames.remember(selected,+duration.value,limit.checked);restored=true;
+  }};
 }

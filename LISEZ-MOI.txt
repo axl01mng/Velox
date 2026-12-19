@@ -70,9 +70,15 @@ Icône près de l’horloge
   puis faites glisser l’icône sur la barre des tâches.
 • Quand un jeu reconnu démarre, Velox propose le Focus. Rien ne s’active
   sans votre accord.
+• Pour ajouter votre propre jeu, choisissez le programme dans Focus puis
+  activez Proposer au lancement. Velox retient la durée et la limitation
+  choisies pour chaque programme.
 • Une notification résume la session terminée si la fenêtre est réduite.
 • Rester actif après la fermeture cache la fenêtre quand vous cliquez sur
   la croix. Pour quitter, faites un clic droit sur l’icône.
+• Lancer avec Windows démarre Velox caché près de l’horloge. L’option est
+  désactivée au départ. Aucun test ne se lance avant l’ouverture de la
+  fenêtre. Désactivez cette option avant de supprimer Velox.
 Ces choix se trouvent dans Paramètres puis Application.
 
 Comprendre votre connexion
@@ -93,6 +99,15 @@ Comprendre votre connexion
   si la fenêtre est réduite. Le rapport s’affiche à la fin d’une session d’au
   moins une minute. Historique puis Sessions permet de relire les 20 derniers
   rapports, de les effacer ou de désactiver cette mesure.
+• Dans ce rapport, Pires moments compare chaque pic au trafic de ce PC et à
+  la réponse de la box : gros envoi, grosse réception, Wi-Fi ou ligne.
+  La cause reste une estimation.
+• Wi-Fi, dans Optimisation puis Conseil réseau, montre le signal en direct,
+  la bande et un conseil. Déplacez-vous avec le PC pour comparer. Velox ne
+  lit pas le nom du réseau.
+• Historique puis Exporter crée un dossier pour votre fournisseur d’accès,
+  à imprimer ou à enregistrer en PDF. Indiquez les débits de votre offre
+  pour les comparer aux mesures. Aucun nom de programme n’y figure.
 • Analyser le trafic, dans Optimisation et Focus, montre pendant 10 secondes
   quels programmes envoient et reçoivent des données. Windows demande votre
   autorisation. Limiter ajoute un programme à votre boost sans l’activer.

@@ -299,6 +299,7 @@
 
 /* Les boutons d’action restent accessibles même si le texte est très long. */
 .desktop dialog{max-height:calc(100dvh - 16px);width:min(540px,94vw)}
+.desktop dialog:has(.momentTable){width:min(720px,94vw)}
 .desktop #modal{max-height:calc(100dvh - 20px);display:flex;flex-direction:column;padding:clamp(12px,2.4dvh,26px)}
 .desktop #modal :is(.cardHead,.actions){flex:none}
 .desktop #modal .actions{margin-top:clamp(8px,2dvh,20px)}
@@ -326,8 +327,11 @@
   .desktop #modal{padding:10px 14px}
   .desktop #modal .dialogBody{margin-top:4px}
   .desktop #modal :is([role=tabpanel],.pair) :is(small,p){font-size:11.5px;line-height:1.2;margin-top:2px}
-  /* Five switches leave one free cell in the two-column grid. */
-  .desktop #modal [role=tabpanel]>.localImage{grid-column:auto;gap:8px;margin:0}
+  /* The background and the version share one line, whatever the rows above. */
+  .desktop #modal #pane-app>:is(.localImage,.link){grid-row:9;gap:8px;margin:4px 0 0}
+  .desktop #modal #pane-app>.localImage{grid-column:1/3}
+  .desktop #modal #pane-app>.link{grid-column:2;justify-self:end}
+  .desktop #modal #pane-app>.sm{grid-row:10}
   .desktop #modal .localImage .btn{height:30px}
   .desktop #modal .switchRow{padding-block:5px}
   .desktop #modal .actions{margin-top:5px}

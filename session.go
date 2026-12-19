@@ -19,6 +19,8 @@ type result struct {
 	Error     string   `json:"error,omitempty"`
 	// Game is a known game that just started, until the user answers.
 	Game string `json:"game,omitempty"`
+	// Quiet means that Velox started hidden and was not opened yet.
+	Quiet bool `json:"quiet,omitempty"`
 }
 type session struct {
 	scan       func() (detection, error)
@@ -47,6 +49,8 @@ type session struct {
 	hours     *watcher
 	exchanged func() (uint64, bool)
 	host      func(netip.Addr) (uint32, error)
+	carried   func() (in, out uint64, ok bool)
+	wifi      func() wifiInfo
 }
 type message struct {
 	Token string

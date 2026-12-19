@@ -35,6 +35,9 @@ type sessionReport struct {
 	Losses []int   `json:"losses"`
 	// Place is home or line when the router explains the bad moments.
 	Place string `json:"place,omitempty"`
+	// Cause is up, down, other or empty, over all the bad moments.
+	Cause   string   `json:"cause,omitempty"`
+	Moments []moment `json:"moments,omitempty"`
 }
 
 type trackSample struct {
@@ -42,6 +45,8 @@ type trackSample struct {
 	ms int32 // -1 when the probe was lost
 	// Delay of the router at the same instant, or boxLost, or boxUnknown.
 	box int32
+	// Traffic of this PC until the next sample, in kbit/s, or -1.
+	up, down int64
 }
 
 // tracker runs in Go because the window stops its own timers once reduced.
@@ -50,12 +55,24 @@ type tracker struct {
 	target  string
 	samples []trackSample
 	quit    chan struct{}
+	line    lineSpeed
+	// bytes counts what the adapter received and sent since it started.
+	bytes func() (in, out uint64, ok bool)
 }
 
 func (t *tracker) add(at time.Time, ms, box int32) {
 	t.mu.Lock()
-	t.samples = append(t.samples, trackSample{at, ms, box})
+	t.samples = append(t.samples, trackSample{at: at, ms: ms, box: box, up: -1, down: -1})
 	t.mu.Unlock()
+}
+
+// carried completes the newest sample once the traffic that followed is known.
+func (t *tracker) carried(in, out uint64, during time.Duration) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if n, ms := len(t.samples), during.Milliseconds(); n > 0 && ms > 0 {
+		t.samples[n-1].down, t.samples[n-1].up = int64(in)*8/ms, int64(out)*8/ms
+	}
 }
 
 // last returns the newest delay, or boxUnknown before the first one.
@@ -70,10 +87,22 @@ func (t *tracker) last() int32 {
 
 func (t *tracker) run(probe, router func() (uint32, error), every time.Duration) {
 	known := false
+	var in, out uint64
+	var counted time.Time
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 	for {
 		at := time.Now()
+		if t.bytes != nil {
+			nowIn, nowOut, ok := t.bytes()
+			// Another adapter, or a reset, makes the counters go back.
+			if ok && !counted.IsZero() && nowIn >= in && nowOut >= out {
+				t.carried(nowIn-in, nowOut-out, at.Sub(counted))
+			}
+			if in, out, counted = nowIn, nowOut, at; !ok {
+				counted = time.Time{}
+			}
+		}
 		// Both probes leave together, or they would not see the same moment.
 		box := make(chan int32, 1)
 		go func() { box <- sampleBox(router, &known) }()
@@ -141,13 +170,14 @@ func (t *tracker) report() *sessionReport {
 			continue
 		}
 		run = 0
-		high := s.ms-r.Median >= spikeAbove
+		high := s.bad(r.Median)
 		if high && !spike {
 			r.Spikes++
 		}
 		spike = high
 	}
 	r.Place = place(samples, r.Median)
+	r.Moments, r.Cause = explain(samples, r.Median, t.line)
 	n := min(trackBuckets, len(samples))
 	r.Series, r.Losses = make([]int32, n), make([]int, n)
 	for i := range r.Series {
@@ -168,7 +198,7 @@ func (s *session) track(target string) {
 	if s.untracked || s.probe == nil {
 		return
 	}
-	s.tracker = &tracker{target: target, quit: make(chan struct{})}
+	s.tracker = &tracker{target: target, quit: make(chan struct{}), bytes: s.carried, line: lineSpeed{s.options.Up, s.options.Down}}
 	go s.tracker.run(s.probe, s.router, trackEvery)
 }
 func (s *session) untrack() {
@@ -227,7 +257,7 @@ func (s *session) restoreReport(path string) error {
 	}
 	os.Remove(path)
 	var r sessionReport
-	if len(raw) > 16384 || json.Unmarshal(raw, &r) != nil || r.ID <= 0 || r.Count < trackMinimum || len(r.Series) > trackBuckets || len(r.Losses) != len(r.Series) {
+	if len(raw) > 16384 || json.Unmarshal(raw, &r) != nil || r.ID <= 0 || r.Count < trackMinimum || len(r.Series) > trackBuckets || len(r.Losses) != len(r.Series) || len(r.Moments) > keptMoments {
 		return errors.New("rapport invalide")
 	}
 	s.Lock()

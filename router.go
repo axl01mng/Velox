@@ -44,12 +44,12 @@ func atHome(ms, median, box, boxMedian int32) bool {
 	return box-boxMedian >= max(15, (ms-median)/2)
 }
 
-// place is home, line, both or empty when nothing can be concluded.
-func place(samples []trackSample, median int32) string {
+// usualBox is the delay of the router outside of the bad moments.
+func usualBox(samples []trackSample, median int32) (usual int32, reachable bool) {
 	var good []int32
 	calm, answered := 0, 0
 	for _, s := range samples {
-		if s.ms < 0 || s.ms-median >= spikeAbove {
+		if s.bad(median) {
 			continue
 		}
 		calm++
@@ -60,13 +60,21 @@ func place(samples []trackSample, median int32) string {
 	}
 	// Some routers ignore pings, or answer them only now and then.
 	if calm == 0 || answered*10 < calm*9 {
-		return ""
+		return 0, false
 	}
 	slices.Sort(good)
-	usual := percentile(good, 50)
+	return percentile(good, 50), true
+}
+
+// place is home, line, both or empty when nothing can be concluded.
+func place(samples []trackSample, median int32) string {
+	usual, reachable := usualBox(samples, median)
+	if !reachable {
+		return ""
+	}
 	home, line := 0, 0
 	for _, s := range samples {
-		if s.box == boxUnknown || (s.ms >= 0 && s.ms-median < spikeAbove) {
+		if s.box == boxUnknown || !s.bad(median) {
 			continue
 		}
 		if atHome(s.ms, median, s.box, usual) {

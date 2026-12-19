@@ -15,6 +15,9 @@ type Desktop struct {
 	updating bool        // protected by s.Mutex
 	language string      // file that keeps the choice of the user
 	leaving  atomic.Bool // the user really wants to quit
+	startup  *startup
+	// asleep is true after a hidden start, until the window first appears.
+	asleep func() bool
 }
 
 type applicationList struct {
@@ -27,10 +30,12 @@ type pingReply struct {
 }
 
 func (d *Desktop) Status() result {
+	quiet := d.asleep != nil && d.asleep()
 	d.s.Lock()
 	defer d.s.Unlock()
 	snapshot := d.s.state
 	snapshot.OpenFocus = d.s.focusPlan != nil
+	snapshot.Quiet = quiet
 	if !snapshot.Active {
 		snapshot.Game = d.s.game
 	}

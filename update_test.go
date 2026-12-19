@@ -130,6 +130,19 @@ func TestReplaceUpdate(t *testing.T) {
 	}
 }
 
+func TestOwnFile(t *testing.T) {
+	real, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if real, err = filepath.EvalSymlinks(real); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ownFile(); err != nil || got != real {
+		t.Fatal(got, err)
+	}
+}
+
 // Release check against a real GitHub bundle. No credentials or installation.
 func TestSignedDistribution(t *testing.T) {
 	dir := os.Getenv("VELOX_VERIFY_DIR")

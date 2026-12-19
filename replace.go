@@ -8,6 +8,19 @@ import (
 
 var errRestore = errors.New("restore backup manually")
 
+// A package manager may start Velox through a link. Updates and the start with
+// Windows need the file behind it.
+func ownFile() (string, error) {
+	path, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	return path, nil
+}
+
 // Keep the original application alongside the new version. The platform move
 // operation must refuse to overwrite a file created by someone else.
 func replaceFile(path string, data []byte, mark func(string) error, move func(string, string) error) error {

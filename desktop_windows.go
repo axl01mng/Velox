@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
@@ -118,7 +119,7 @@ func desktopSecurity(next http.Handler) http.Handler {
 	})
 }
 
-func runDesktop(s *session) error {
+func runDesktop(s *session, file string, hidden bool) error {
 	files, err := fs.Sub(site, "site")
 	if err != nil {
 		return err
@@ -145,6 +146,17 @@ func runDesktop(s *session) error {
 	var appCtx context.Context
 	ready := make(chan struct{})
 	d := &Desktop{s: s, save: func(data string) (bool, error) { <-ready; return saveCSV(appCtx, data) }}
+	// The page cannot notice a hidden start: WebView2 reports it as visible.
+	var sleeping atomic.Bool
+	sleeping.Store(hidden)
+	d.asleep = func() bool {
+		if sleeping.Load() && !windowAway() {
+			sleeping.Store(false)
+		}
+		return sleeping.Load()
+	}
+	d.startup = windowsStartup(file, startupName)
+	d.startup.repair()
 	d.language = filepath.Join(base, "Velox", languageFile)
 	s.hours = openWatcher(filepath.Join(base, "Velox", "suivi.json"))
 	quit := func() { <-ready; d.leaving.Store(true); wruntime.Quit(appCtx) }
@@ -158,12 +170,21 @@ func runDesktop(s *session) error {
 	}
 	go s.background(done, func(exe string) {
 		if icon != nil && windowAway() {
-			icon.notify(fmt.Sprintf(say("%s est ouvert", "%s is open"), gameName(exe)), say("Cliquez ici pour activer le Focus.", "Click here to turn on Focus."))
+			icon.notify(fmt.Sprintf(say("%s est ouvert", "%s is open"), gameTitle(exe)), say("Cliquez ici pour activer le Focus.", "Click here to turn on Focus."))
 		}
 	})
 	go s.watchHours(watchEvery, done)
+	if hidden {
+		// Without its icon, a hidden Velox would be impossible to find.
+		time.AfterFunc(45*time.Second, func() {
+			if !icon.visible() && windowAway() {
+				open("start")
+			}
+		})
+	}
 	err = wails.Run(&options.App{
-		Title: "Velox", Width: width, Height: height, MinWidth: 640, MinHeight: 440,
+		StartHidden: hidden,
+		Title:       "Velox", Width: width, Height: height, MinWidth: 640, MinHeight: 440,
 		BackgroundColour: options.NewRGB(9, 12, 19),
 		AssetServer:      &assetserver.Options{Assets: files, Middleware: func(next http.Handler) http.Handler { return desktopSecurity(localized(next)) }},
 		Bind:             []interface{}{d},

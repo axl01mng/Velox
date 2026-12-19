@@ -138,7 +138,7 @@
           <div class="searchBox"><i data-i="Search"></i><input id="focusSearch" type="search" autocomplete="off" placeholder="Rechercher une application" aria-label="Rechercher une application"></div>
           <div id="focusFilter" role="group" aria-label="Filtrer les applications">
             <button type="button" aria-pressed="true" data-filter="all">Tout</button>
-            <button type="button" aria-pressed="false" data-filter="games">Jeux reconnus</button>
+            <button type="button" aria-pressed="false" data-filter="games">Jeux</button>
             <button type="button" aria-pressed="false" data-filter="other">Autres</button>
           </div>
           <div id="focusList" class="appList" role="group" aria-labelledby="focusPickerTitle"></div>
@@ -159,6 +159,7 @@
             <label class="formfield">Durée maximale<div class="pick"><select id="focusDuration"></select><i data-i="ChevronDown"></i></div></label>
             <label class="switchRow"><span><strong>Limiter les envois concurrents</strong><small>Synchronisation et partage de fichiers en cours</small></span><input type="checkbox" id="focusLimit" checked></label>
             <p class="explain" id="focusLimitInfo"></p>
+            <label class="switchRow" id="focusOfferRow" hidden><span><strong>Proposer au lancement</strong><small>Velox vous préviendra quand ce programme s’ouvrira</small></span><input type="checkbox" id="focusOffer"></label>
             <div id="focusButtons"></div>
             <p class="sm muted" id="focusFoot"></p>
           </article>

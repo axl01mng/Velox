@@ -78,15 +78,19 @@ func routerPing() (uint32, error) {
 	return 0, errNoRouter
 }
 
-// exchanged counts every byte carried by the adapter that reaches Internet.
-func exchanged() (uint64, bool) {
+// carried counts the bytes of the adapter that reaches Internet.
+func carried() (in, out uint64, ok bool) {
 	var index uint32
 	if windows.GetBestInterfaceEx(&windows.SockaddrInet4{Addr: testServer.As4()}, &index) != nil {
-		return 0, false
+		return 0, 0, false
 	}
 	row := windows.MibIfRow2{InterfaceIndex: index}
 	if windows.GetIfEntry2Ex(windows.MibIfEntryNormal, &row) != nil {
-		return 0, false
+		return 0, 0, false
 	}
-	return row.InOctets + row.OutOctets, true
+	return row.InOctets, row.OutOctets, true
+}
+func exchanged() (uint64, bool) {
+	in, out, ok := carried()
+	return in + out, ok
 }

@@ -1,4 +1,5 @@
 """Desktop layout regression test. Run after npm run build with Playwright for Python."""
+import re
 import sys
 from pathlib import Path
 from shutil import which
@@ -37,6 +38,9 @@ window.go={main:{Desktop:{
     GameSeen:async()=>{window.calls.push('seen');window.newGame=''},
     Hours:async()=>window.hours||[],
     EraseHours:async()=>{window.hours=[]},
+    Startup:async()=>window.startup||'off',
+    SetStartup:async on=>{window.calls.push('startup '+on);return window.startup=on?'on':'off'},
+    Wifi:async()=>window.radio||{state:'ok',signal:48,band:'2.4',mbps:72},
     Inspect:async()=>window.analysis,
     SetTracking:async on=>{window.calls.push('track '+on)},
     Report:async()=>window.pending,
@@ -89,7 +93,7 @@ def features(page):
     page.keyboard.press('Control+4')
     check_sizes(page)
     find('#historique [data-action=sessions]').click()
-    expect(find('#modal')).to_contain_text('cs2')
+    expect(find('#modal')).to_contain_text('Counter-Strike 2')
     expect(find('.sessionChart rect')).to_have_count(120)
     check_sizes(page)
     find('[data-action=copySession]').click()
@@ -201,7 +205,7 @@ def guided(browser):
     assert not errors, errors
 
 
-def open_page(browser, clock=False, lang='fr'):
+def open_page(browser, clock=False, lang='fr', script=''):
     page = browser.new_page()
     if clock:
         page.clock.install()
@@ -221,7 +225,7 @@ def open_page(browser, clock=False, lang='fr'):
             route.abort()
 
     page.route('**/*', resource)
-    page.add_init_script(BRIDGE)
+    page.add_init_script(BRIDGE + script)
     page.goto('http://velox.test/')
     page.evaluate('document.fonts.ready')
     expect(page.locator('#accueil')).to_be_visible()
@@ -241,7 +245,7 @@ def background(browser):
     """Settings, router diagnosis, difficult hours and game proposals."""
     page, errors = open_page(browser)
     find = page.locator
-    default = {'tray': True, 'keep': False, 'suggest': True, 'watch': False}
+    default = {'tray': True, 'keep': False, 'suggest': True, 'watch': False, 'games': [], 'skip': [], 'up': 83000, 'down': 142000}
     assert page.evaluate('window.options') == default
     # Both groups of settings fit everywhere, and are saved together.
     page.keyboard.press('Control+,')
@@ -426,6 +430,204 @@ def english(browser):
     assert not errors, errors
 
 
+# A finished session with one moment of each kind, and tests fit for the report.
+MOMENTS = """
+(()=>{
+    const now=Date.now(),causes=['up','up','line','down','home','','other','up'];
+    const stored=JSON.parse(localStorage.getItem('velox.sessions'));
+    Object.assign(stored[0],{cause:'up',place:'line',outage:9000,moments:causes.map((cause,i)=>({
+        at:now-8800000+i*100000,lasts:i===4?0:i===2?9000:2000,ms:i===2?-1:140+i,lost:[0,1,4,2][i%4],
+        up:cause===''?-1:cause==='up'?18400:120,down:cause===''?-1:cause==='down'?284000:400,cause}))});
+    localStorage.setItem('velox.sessions',JSON.stringify(stored));
+    localStorage.setItem('velox.history',JSON.stringify(Array.from({length:30},(_,i)=>({
+        t:now-i*7000000,profile:0,active:false,kind:'full',down:287,up:18,ping:18,jitter:2,loadedDown:34,loadedUp:96,brief:false,
+        link:{kind:'wifi',mbps:866},box:{count:40,missed:0,idle:3,down:4,up:5},source:'icmp'}))));
+})()
+"""
+WORDS = {
+    'fr': dict(blocked='Bloqué par Windows', refused='n’a pas accepté', dim='Signal faible', none='Pas de Wi-Fi', moments='Gros envoi de ce PC',
+               plan='57 % des 500 Mbit/s', title='Velox - Suivi de connexion ', report='Suivi de la connexion Internet', cut='(9 s)'),
+    'en': dict(blocked='Blocked by Windows', refused='did not accept', dim='Weak signal', none='No Wi-Fi', moments='Large upload from this PC',
+               plan='57% of the 500 Mbit/s', title='Velox - Connection report ', report='Internet connection report', cut='(9 s)'),
+}
+
+
+def extras(browser):
+    """Start with Windows, own games, causes of spikes, Wi-Fi and the provider report."""
+    for lang in ('fr', 'en'):
+        extras_in(browser, lang)
+    quiet(browser)
+
+
+def extras_in(browser, lang):
+    page, errors = open_page(browser, lang=lang)
+    find, words = page.locator, WORDS[lang]
+    page.evaluate(MOMENTS)
+    # The bridge writes its own data again when the page loads.
+    page.add_init_script(MOMENTS)
+    page.reload()
+
+    def check():
+        check_sizes(page)
+        left = page.evaluate(FRENCH) if lang == 'en' else []
+        assert not left, left
+
+    def app_settings():
+        page.keyboard.press('Control+,')
+        find('#tab-app').click()
+
+    # Start with Windows: off by default, tied to the icon, kept by Windows.
+    app_settings()
+    expect(find('#pref-startup')).to_be_enabled()
+    expect(find('#pref-startup')).not_to_be_checked()
+    find('#pref-startup').check()
+    find('#pref-tray').uncheck()
+    expect(find('#pref-startup')).to_be_disabled()
+    expect(find('#pref-startup')).not_to_be_checked()
+    find('#pref-tray').check()
+    find('#pref-startup').check()
+    find('[data-action=save]').click()
+    page.wait_for_function("window.calls.includes('startup true')")
+    app_settings()
+    expect(find('#pref-startup')).to_be_checked()
+    # Saving without any change leaves Windows alone.
+    page.evaluate('window.calls=[]')
+    find('[data-action=save]').click()
+    expect(find('#dialog')).to_be_hidden()
+    assert not page.evaluate("window.calls.some(c=>c.startsWith('startup'))")
+    page.evaluate("window.startup='blocked';window.go.main.Desktop.SetStartup=async()=>'blocked'")
+    app_settings()
+    expect(find('#pane-app')).to_contain_text(words['blocked'])
+    check()
+    find('#pref-startup').check()
+    find('[data-action=save]').click()
+    expect(find('#toast')).to_contain_text(words['refused'])
+    check()
+
+    # A program becomes a game, and gets its Focus settings back.
+    page.keyboard.press('Control+3')
+    row = lambda name: find('#focusList button', has_text=name).first
+    find('#focusSearch').fill('Game7')
+    row('Game7').click()
+    expect(find('#focusOffer')).not_to_be_checked()
+    find('#focusOffer').check()
+    assert page.evaluate('window.options.games') == ['Game7.exe']
+    check()
+    find('#focusDuration').select_option('120')
+    find('#focusLimit').uncheck()
+    find('[data-action=startFocus]').click()
+    find('[data-action=apply]').click()
+    expect(find('[data-action=stopFocus]')).to_be_enabled()
+    find('[data-action=stopFocus]').click()
+    expect(find('[data-action=startFocus]')).to_be_enabled()
+    find('#focusSearch').fill('')
+    row('Discord').click()
+    expect(find('#focusDuration')).to_have_value('60')
+    expect(find('#focusLimit')).to_be_checked()
+    find('#focusFilter button').nth(1).click()
+    row('Game7').click()
+    expect(find('#focusDuration')).to_have_value('120')
+    expect(find('#focusLimit')).not_to_be_checked()
+    row('Counter-Strike 2').click()
+    expect(find('#focusOffer')).to_be_checked()
+    find('#focusOffer').uncheck()
+    assert page.evaluate('window.options.skip') == ['cs2.exe']
+    find('#focusOffer').check()
+    assert page.evaluate('window.options.skip') == []
+    page.evaluate("window.newGame='Game7.exe';window.calls=[]")
+    expect(find('#toast')).to_contain_text('Game7', timeout=12000)
+    find('#toast [data-action=focusGame]').click()
+    expect(find('#confirmTarget')).to_have_text('Game7.exe')
+    expect(find('#focusDuration')).to_have_value('120')
+    page.keyboard.press('Escape')
+
+    # The causes of the worst moments.
+    page.keyboard.press('Control+4')
+    find('#historique [data-action=sessions]').click()
+    check()
+    find('[data-action=moments]').click()
+    expect(find('.momentTable tbody tr')).to_have_count(8)
+    expect(find('.momentTable')).to_contain_text(words['moments'])
+    check()
+    for w, h in SIZES:
+        page.set_viewport_size(dict(width=w, height=h))
+        wide = page.evaluate("(()=>{const t=document.querySelector('.momentTable');return [t.scrollWidth-t.clientWidth,t.getBoundingClientRect().right-t.closest('.dialogBody').getBoundingClientRect().right]})()")
+        assert max(wide) <= 1, (lang, w, h, wide)
+    find('[data-action=sessionBack]').click()
+    expect(find('.sessionChart')).to_be_visible()
+    page.keyboard.press('Escape')
+
+    # Wi-Fi: weak signal, then no signal at all.
+    page.keyboard.press('Control+2')
+    find('#optimisation [data-action=tips]').click()
+    find('#modal [data-action=wifi]').click()
+    expect(find('#wifiLevel')).to_have_text(words['dim'])
+    expect(find('#wifiChart svg')).to_be_visible(timeout=8000)
+    check()
+    page.evaluate("window.radio={state:'none',signal:0,band:'',mbps:0}")
+    expect(find('#wifiLevel')).to_have_text(words['none'], timeout=8000)
+    check()
+    page.keyboard.press('Escape')
+
+    # The report for the provider, as Windows would print it.
+    page.evaluate(DAYS)
+    page.evaluate('window.print=()=>{window.printed=true}')
+    page.keyboard.press('Control+4')
+    title = {'fr': 'Velox • Historique', 'en': 'Velox • History'}[lang]
+    expect(page).to_have_title(title)
+    find('#export').click()
+    check()
+    find('#plan-down').fill('500')
+    for paper in ('A4', 'Letter'):
+        find('[data-action=printDossier]').click()
+        page.wait_for_function('window.printed')
+        assert page.title().startswith(words['title']), page.title()
+        expect(find('#dossier')).to_be_hidden()
+        page.emulate_media(media='print')
+        expect(find('#dossier h1')).to_have_text(words['report'])
+        expect(find('#dossier')).to_contain_text(words['plan'])
+        expect(find('#dossier')).to_contain_text(words['cut'])
+        expect(find('main')).to_be_hidden()
+        assert 'Counter' not in find('#dossier').inner_text()
+        if lang == 'en':
+            assert not page.evaluate(FRENCH), page.evaluate(FRENCH)
+        # Printing for real also tells the page that it is over.
+        sheet = page.pdf(format=paper, prefer_css_page_size=True)
+        pages = len(re.findall(rb'/Type\s*/Page\b', sheet))
+        assert pages == 1 and len(sheet) > 50000, (lang, paper, pages, len(sheet))
+        page.emulate_media(media='screen')
+        expect(find('#dossier')).to_have_count(0)
+        expect(page).to_have_title(title)
+        page.evaluate('window.printed=false')
+        find('#export').click()
+    page.keyboard.press('Escape')
+    # The speeds of the plan are kept, and the table is still available.
+    find('#export').click()
+    expect(find('#plan-down')).to_have_value('500')
+    page.evaluate('window.go.main.Desktop.SaveCSV=async text=>{window.table=text;return true}')
+    find('[data-action=exportCSV]').click()
+    page.wait_for_function("window.table?.split('\\r\\n').length===31")
+    assert not errors, errors
+
+
+def quiet(browser):
+    """After a start with Windows, nothing is measured until the window opens."""
+    page, errors = open_page(browser, script="""
+        localStorage.setItem('velox.prefs', JSON.stringify({auto:true,live:true,limited:true,reduce:true}));
+        window.hiddenStart=true;window.pings=0;
+        const real=window.go.main.Desktop.Status,ping=window.go.main.Desktop.Ping;
+        window.go.main.Desktop.Status=async()=>({...await real(),...(window.hiddenStart?{quiet:true}:{})});
+        window.go.main.Desktop.Ping=async()=>{window.pings++;return ping()};
+    """)
+    page.wait_for_timeout(3500)
+    assert page.evaluate('window.pings') == 0
+    expect(page.locator('#toast')).to_be_hidden()
+    page.evaluate("window.hiddenStart=false;window.on_wake('open')")
+    page.wait_for_function('window.pings>3')
+    expect(page.locator('#accueil')).to_be_visible()
+    assert not errors, errors
+
+
 def run(browser):
     page, errors = open_page(browser)
     find = page.locator
@@ -495,6 +697,6 @@ if __name__ == '__main__':
     part = sys.argv[1] if len(sys.argv) > 1 else 'run'
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which('chromium'))
-        {'run': run, 'guided': guided, 'background': background, 'english': english}[part](browser)
+        {'run': run, 'guided': guided, 'background': background, 'english': english, 'extras': extras}[part](browser)
         browser.close()
         print('Desktop layout OK ·', part)
