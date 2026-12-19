@@ -1,4 +1,4 @@
-VELOX 1.7.0   |   Windows 10 et 11, 64 bits (x64)
+VELOX 1.8.0   |   Windows 10 et 11, 64 bits (x64)
 
 Démarrage
 
